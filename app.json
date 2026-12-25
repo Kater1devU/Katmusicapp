@@ -49,7 +49,6 @@
       "./plugins/withAndroidMemory",
       "./plugins/withBaselineProfile",
       "./plugins/withKatWidget",
-      "./plugins/withKatShortcuts",
       [
         "react-native-audio-api",
         {

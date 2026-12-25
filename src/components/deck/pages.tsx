@@ -20,6 +20,7 @@ import { usePlayerPick, useProgress } from '../../player/PlayerProvider';
 import { cancelSleepTimer, sleepAtEndOfTrack, type SleepTimer } from '../../player/sleepTimer';
 import { EQ_FREQS, EQ_MAX, EQ_PRESETS, HALL_KEYS, eqGains, setEqBand, setEqPreset, setHallLevel, useEq, useHall } from '../../player/fxEngine';
 import { Cassette } from './Cassette';
+import { JukeboxPage, NightSky, OrbitPage } from './blocks';
 import type { DeckLook } from './look';
 
 export const PAGE_H = 184;
@@ -184,6 +185,7 @@ export function EightPage({ look, w }: { look: DeckLook; w: number }) {
     for (let i = 0; i <= n * 24; i++) s += `${s ? 'L' : 'M'}${((w * i) / (n * 24)).toFixed(1)} ${(30 - 22 * Math.sin((i / 24) * 2 * Math.PI)).toFixed(1)}`;
     return s;
   }, [w]);
+  if (look.id === 'blocks') return <OrbitPage w={w} height={PAGE_H} caption={t('deck.around')} />;
   return (
     <View style={{ height: PAGE_H, paddingTop: 50 }}>
       <Svg width={w} height={60}>
@@ -198,6 +200,7 @@ export function EightPage({ look, w }: { look: DeckLook; w: number }) {
 export function TapePage({ look, w }: { look: DeckLook; w: number }) {
   const { track, isPlaying, duration } = usePlayerPick('track', 'isPlaying', 'duration');
   const at = useProgress();
+  if (look.id === 'blocks') return <JukeboxPage w={w} height={PAGE_H + FOOT_H} title={track.title} artist={track.artist} playing={isPlaying} share={duration > 0 ? at / duration : 0} />;
   return (
     <View style={{ height: PAGE_H + FOOT_H, justifyContent: 'center', paddingBottom: 18 }}>
       <Cassette look={look} width={w} title={track.title} artist={track.artist} playing={isPlaying} share={duration > 0 ? at / duration : 0} />
@@ -278,6 +281,7 @@ export function SleepPage({ look, sleep, live }: { look: DeckLook; sleep: SleepT
   return (
     <>
       <View style={{ height: PAGE_H, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+        {look.id === 'blocks' && <NightSky w={320} />}
         {live != null ? big(live ? clock(live * 60) : t('am.off')) : <Left sleep={sleep} render={(left) => big(left == null ? t('am.off') : clock(left))} />}
         <Text style={{ color: look.soft, fontSize: 14, fontWeight: look.bold, textAlign: 'center', paddingHorizontal: 16 }}>{note}</Text>
       </View>

@@ -24,14 +24,16 @@ const SWELLS: Swell[] = [
   { P: 159, y: 99, parts: [[8, 1, 1], [3, 2, 0.3]], sharp: 7, s: 8, bob: 5 },
   { P: 265, y: 112, parts: [[9, 1, 3.1], [4, 2, 1.2], [1.8, 5, 0.6]], s: 11, bob: 7, back: true },
 ];
-function crest({ P, y, parts, sharp }: Swell, w: number) {
+function crest({ P, y, parts, sharp }: Swell, w: number, square: boolean) {
   let d = '';
   for (let x = 0; x <= w + P + 8; x += 6) {
     const t = (2 * Math.PI * x) / P;
     let v = 0;
     for (const [a, k, p] of parts) v += a * Math.sin(k * t + p);
     if (sharp) v -= sharp * Math.pow(Math.abs(Math.cos(t + parts[0][2])), 3);
-    d += `${d ? 'L' : 'M'}${x} ${(y - v).toFixed(1)}`;
+    // blocks: level ground in steps of 6
+    if (square) d += d ? `V${Math.round((y - v) / 6) * 6}h6` : `M${x} ${Math.round((y - v) / 6) * 6}h6`;
+    else d += `${d ? 'L' : 'M'}${x} ${(y - v).toFixed(1)}`;
   }
   return d;
 }
@@ -44,7 +46,7 @@ const Swelling = memo(function Swelling({ i, look, w, h, still }: { i: number; l
     runLoop(p, s.s * 1000);
     return () => cancelAnimation(p);
   }, [still, p, s]);
-  const d = useMemo(() => crest(s, w), [s, w]);
+  const d = useMemo(() => crest(s, w, look.id === 'blocks'), [s, w, look.id]);
   const W = w + s.P + 8;
   const move = useAnimatedStyle(() => {
     const v = p.value % 1;
@@ -62,12 +64,12 @@ const Swelling = memo(function Swelling({ i, look, w, h, still }: { i: number; l
 });
 
 const BUBBLES: [number, number, number][] = [[-15, 2.4, 0], [13, 3.4, 0.45], [-6, 1.6, 0.7], [18, 2, 0.2]];
-function Bubble({ x, r, at, life, color }: { x: number; r: number; at: number; life: SharedValue<number>; color: string }) {
+function Bubble({ x, r, at, life, color, square }: { square: boolean; x: number; r: number; at: number; life: SharedValue<number>; color: string }) {
   const st = useAnimatedStyle(() => {
     const v = (life.value + at) % 1;
     return { opacity: v < 0.12 ? v * 7 : (1 - v) * 0.95, transform: [{ translateX: x + v * 7 }, { translateY: -12 - v * 86 }] };
   });
-  return <Animated.View style={[{ position: 'absolute', left: -r, top: -r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: 1.3, borderColor: color }, st]} />;
+  return <Animated.View style={[{ position: 'absolute', left: -r, top: -r, width: r * 2, height: r * 2, borderRadius: square ? 0 : r, borderWidth: 1.3, borderColor: color }, st]} />;
 }
 
 export const Sea = memo(function Sea({ look, w, h, label }: { look: DeckLook; w: number; h: number; label: string }) {
@@ -147,7 +149,7 @@ export const Sea = memo(function Sea({ look, w, h, label }: { look: DeckLook; w:
           </Svg>
         </Animated.View>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w / 2, top: 0 }, hang]}>
-          {!reduced && BUBBLES.map(([x, r, a]) => <Bubble key={x} x={x} r={r} at={a} life={life} color={foam} />)}
+          {!reduced && BUBBLES.map(([x, r, a]) => <Bubble key={x} x={x} r={r} at={a} life={life} color={foam} square={look.id === 'blocks'} />)}
           <Animated.View style={[{ position: 'absolute', left: -32, top: -26 }, sway]}>
             <Svg width={64} height={52} viewBox="-32 -26 64 52">
               <Path d="M-21 4V-1a21 21 0 0 1 42 0V4" fill="none" stroke={edge ?? phones} strokeWidth={4.5} strokeLinecap="round" />

@@ -22,7 +22,6 @@ import { landDockStrip } from './src/components/layout';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { PlayerProvider, usePlayerPick } from './src/player/PlayerProvider';
 import { useShakeToSkip } from './src/player/shake';
-import { Shortcuts } from './src/player/shortcuts';
 import { FloatingDock, useContentInsets } from './src/components/FloatingDock';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -34,6 +33,8 @@ import { setPlayerStage, useAmbientOff, usePlayerUp } from './src/components/pla
 import { GenreScreen } from './src/screens/GenreScreen';
 import { SectionScreen } from './src/screens/SectionScreen';
 import { AudioModeHost } from './src/components/AudioModeSheet';
+import { LockDisc } from './src/screens/LockDisc';
+import { useCoverAccent } from './src/player/lockDisc';
 import { WrapHost } from './src/screens/WrapScreen';
 import { AccountDrawer, DrawerPush } from './src/components/AccountDrawer';
 import { TabId } from './src/theme/types';
@@ -393,7 +394,8 @@ function CoverTintSync() {
   const { track } = usePlayerPick('track');
   // also for the Pop player, whose background is a pastel of the cover colour, and for smoke with the "cover" tone
   // (that one never got a colour before: it was missing here)
-  const on = theme.preset === 'cover' || theme.style === 'pop' || theme.effects.smokeTone === 'cover';
+  const coverAccent = useCoverAccent();
+  const on = theme.preset === 'cover' || theme.style === 'pop' || theme.effects.smokeTone === 'cover' || coverAccent;
   // A short wait, so tapping Next many times in a row reads the cover colour once, for the song the user stops on
   useEffect(() => {
     if (!on || track.id === 'none') return;
@@ -516,6 +518,7 @@ const StillHosts = React.memo(function StillHosts() {
       <PerfInfo />
       <GlassWarningHost />
       <AudioModeHost />
+      <LockDisc />
       <AccountDrawer />
       <AlexMessageHost />
     </>
@@ -984,7 +987,6 @@ export default function App() {
         <ThemeProvider>
           <PlayerProvider>
             <ShakeToSkip />
-            <Shortcuts />
             <NavProvider>
               {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
               <Boot>

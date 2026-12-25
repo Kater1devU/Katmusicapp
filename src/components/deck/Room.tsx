@@ -32,7 +32,7 @@ const n1 = (v: number) => {
   return Math.round(v * 10) / 10;
 };
 // Wall i of the ones that are there: a doorway whose top bends more the bigger the room is
-function wall(i: number, a: number, w: number) {
+function wall(i: number, a: number, w: number, square: boolean) {
   'worklet';
   const n = 2 + a * 6;
   if (i > n + 0.999) return 'M0 0';
@@ -46,6 +46,7 @@ function wall(i: number, a: number, w: number) {
   const k = n1(y0 + (ys - y0) * 0.3);
   const x0 = n1(vx - half);
   const x1 = n1(vx + half);
+  if (square) return `M${x0} ${n1(y1)}V${n1(y0)}H${x1}V${n1(y1)}Z`;
   return `M${x0} ${n1(y1)}V${n1(ys)}C${x0} ${k} ${n1(vx - half * 0.55)} ${n1(y0)} ${vx} ${n1(y0)}C${n1(vx + half * 0.55)} ${n1(y0)} ${x1} ${k} ${x1} ${n1(ys)}V${n1(y1)}Z`;
 }
 function floor(a: number, w: number) {
@@ -55,8 +56,8 @@ function floor(a: number, w: number) {
   const y = n1(vy + (PAGE_H - vy + 3) * z);
   return `M-3 ${PAGE_H + 3}H${w + 3}L${n1(w / 2 + (w / 2 + 3) * z)} ${y}H${n1(w / 2 - (w / 2 + 3) * z)}Z`;
 }
-const Wall = memo(function Wall({ i, w, at, fill, edge }: { i: number; w: number; at: SharedValue<number>; fill: string; edge?: string }) {
-  const props = useAnimatedProps(() => ({ d: wall(i, at.value, w) }));
+const Wall = memo(function Wall({ i, w, at, fill, edge, square }: { square: boolean; i: number; w: number; at: SharedValue<number>; fill: string; edge?: string }) {
+  const props = useAnimatedProps(() => ({ d: wall(i, at.value, w, square) }));
   return <APath animatedProps={props} fill={fill} stroke={edge} strokeWidth={edge ? 1.5 : 0} />;
 });
 
@@ -151,7 +152,7 @@ export function RoomPage({ look, w }: { look: DeckLook; w: number }) {
           style={{ height: PAGE_H, overflow: 'hidden' }}
         >
           <Svg width={w} height={PAGE_H} style={StyleSheet.absoluteFill} pointerEvents="none">
-            {c.walls.map((fill, i) => <Wall key={i} i={i} w={w} at={at} fill={fill} edge={look.tape.edge} />)}
+            {c.walls.map((fill, i) => <Wall key={i} i={i} w={w} at={at} fill={fill} edge={look.id === 'blocks' ? '#1C120A' : look.tape.edge} square={look.id === 'blocks'} />)}
             <APath animatedProps={ground} fill={c.floor} opacity={c.floorA} />
             <AG animatedProps={stand}>
               <Mic body={c.body} mid={c.mid} pale={c.pale} shine={c.shine} lamp={c.lamp} />

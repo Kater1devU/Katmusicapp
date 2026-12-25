@@ -10,7 +10,7 @@
 //     back to its page; the next press turns it off.
 // Motion runs on the UI thread and only while its page is up; closing the sheet unmounts everything.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -33,6 +33,7 @@ import { Scale, type ScaleSpec } from './Scale';
 import { Sea } from './Sea';
 import { EightPage, EqPage, FadePage, FOOT_H, HallPage, PAGE_H, SleepValue, SleepOff, SleepPage, TapePage, Word } from './pages';
 import { deckLook, type DeckLook } from './look';
+import { BLOCK_WOOD, blocksLook, KeyBack, KeyIcon, type KeyId } from './blocks';
 
 const TOP_H = 44;
 const SCREEN_H = TOP_H + PAGE_H + FOOT_H;
@@ -69,7 +70,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   const sleepPos = useSharedValue(sleepMin);
   const speedPos = useSharedValue(speed);
   const speedSpec = useMemo<ScaleSpec>(() => ({ ...SPEED, zero: '', marks: [...[0.5, 0.75, 1.5, 1.75, 2].map((at) => ({ at, text: `${at}x` })), ...SPEED_NAMES.map(([at, n]) => ({ at, text: t(`fx.speed.${n}`) }))] }), [t]);
-  const look = useMemo(() => deckLook(theme.colors, theme.style), [theme]);
+  const look = useMemo(() => (theme.style !== 'cartoon' && theme.preset === 'blocks' ? blocksLook : deckLook(theme.colors, theme.style)), [theme]);
 
   // ---- open, drag down, close
   const enter = useSharedValue(reduced ? 1 : 0);
@@ -126,10 +127,10 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
     setFxMode(m);
   };
   const keys = [
-    { id: 'reverb', name: t('deck.reverb'), label: t('deck.kReverb'), on: vast, off: alone, run: press('reverb', vast, () => setReverbOn(!room.on)) },
-    { id: 'hall', name: t('am.hall'), label: t('deck.kHall'), on: hall, off: sea, run: press('hall', hall, solo('hall')) },
-    { id: 'water', name: t('deck.water'), label: t('deck.kWater'), on: sea, off: hall, run: press('sea', sea, solo('water')) },
-    { id: 'eq', name: t('eq.title'), label: t('deck.kEq'), on: eqOn, off: alone, run: press('eq', eqOn, () => setEqOn(!eq.on)) },
+    { id: 'reverb' as KeyId, name: t('deck.reverb'), label: t('deck.kReverb'), on: vast, off: alone, run: press('reverb', vast, () => setReverbOn(!room.on)) },
+    { id: 'hall' as KeyId, name: t('am.hall'), label: t('deck.kHall'), on: hall, off: sea, run: press('hall', hall, solo('hall')) },
+    { id: 'water' as KeyId, name: t('deck.water'), label: t('deck.kWater'), on: sea, off: hall, run: press('sea', sea, solo('water')) },
+    { id: 'eq' as KeyId, name: t('eq.title'), label: t('deck.kEq'), on: eqOn, off: alone, run: press('eq', eqOn, () => setEqOn(!eq.on)) },
   ];
   // ---- sizes. Landscape: the display on the left, ruler and keys on the right
   const wide = winW > winH;
@@ -190,7 +191,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
     <View>
       <View style={[styles.keys, look.tray]}>
         {keys.map((k, i) => (
-          <DeckKey key={k.id} look={look} short={short} i={i} n={keys.length} on={k.on} lit={k.on} locked={k.off} name={k.name} onPress={k.run}>
+          <DeckKey key={k.id} id={k.id} look={look} short={short} i={i} n={keys.length} on={k.on} lit={k.on} locked={k.off} name={k.name} onPress={k.run}>
             {(style) => (
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={style}>
                 {k.label}
@@ -200,13 +201,13 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
         ))}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: look.id === 'cartoon' || look.id === 'pop' ? 14 : 10 }}>
-        <SideButton look={look} short={short} on={eight} locked={alone} name={t('am.8d')} label={t('deck.k8d')} onPress={() => setFxMode(eight ? 'off' : '8d')}>
+        <SideButton id="8d" look={look} short={short} on={eight} locked={alone} name={t('am.8d')} label={t('deck.k8d')} onPress={() => setFxMode(eight ? 'off' : '8d')}>
           {(style) => <Text numberOfLines={1} style={style}>{t(eight ? 'deck.on' : 'am.off')}</Text>}
         </SideButton>
-        <SideButton look={look} short={short} on={side === 'fade'} name={t('deck.fade')} onPress={() => show(side === 'fade' ? null : 'fade')}>
+        <SideButton id="fade" look={look} short={short} on={side === 'fade'} name={t('deck.fade')} onPress={() => show(side === 'fade' ? null : 'fade')}>
           {(style) => <Text numberOfLines={1} style={[style, { fontVariant: ['tabular-nums'] }]}>{fade ? t('deck.sec', { n: fade }) : t('am.off')}</Text>}
         </SideButton>
-        <SideButton look={look} short={short} on={side === 'sleep'} name={t('deck.sleep')} onPress={() => show(side === 'sleep' ? null : 'sleep')}>
+        <SideButton id="sleep" look={look} short={short} on={side === 'sleep'} name={t('deck.sleep')} onPress={() => show(side === 'sleep' ? null : 'sleep')}>
           {(style) => <SleepValue sleep={sleep} style={style} />}
         </SideButton>
       </View>
@@ -220,6 +221,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
       </Animated.View>
       <Animated.View accessibilityViewIsModal style={[styles.sheet, look.sheet, { width: sheetW, left: (winW - sheetW) / 2, bottom: insets.bottom + 12, maxHeight: winH - insets.top - insets.bottom - 24 }, slide]}>
+        {look.id === 'blocks' && <Image source={BLOCK_WOOD} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />}
         <GestureDetector gesture={pan}>
           <View collapsable={false} style={{ paddingHorizontal: 20 }}>
             <View style={{ height: wide ? 14 : 22, alignItems: 'center', justifyContent: 'center' }}>
@@ -271,7 +273,7 @@ function Depth({ look }: { look: DeckLook }) {
 }
 
 type LabelStyle = React.ComponentProps<typeof Text>['style'];
-function DeckKey({ look, short, i, n, on, lit, locked, name, onPress, children }: { look: DeckLook; short: boolean; i: number; n: number; on: boolean; lit: boolean; locked: boolean; name: string; onPress: () => void; children: (style: LabelStyle) => React.ReactNode }) {
+function DeckKey({ id, look, short, i, n, on, lit, locked, name, onPress, children }: { id: KeyId; look: DeckLook; short: boolean; i: number; n: number; on: boolean; lit: boolean; locked: boolean; name: string; onPress: () => void; children: (style: LabelStyle) => React.ReactNode }) {
   const [down, setDown] = useState(false);
   const sunk = on || down;
   const st = look.key(on, i, n);
@@ -292,17 +294,18 @@ function DeckKey({ look, short, i, n, on, lit, locked, name, onPress, children }
       accessibilityLabel={name}
       accessibilityState={{ checked: on, disabled: locked }}
     >
-      <Animated.View style={[styles.key, st, short && { height: 66, paddingTop: 10, paddingBottom: 9 }, pressed && { transform: pressed.transform, boxShadow: pressed.boxShadow ?? '0px 0px 0px transparent' }, { transitionProperty: ['transform', 'borderRadius'], transitionDuration: 120, transitionTimingFunction: 'ease-out' }]}>
+      <Animated.View style={[styles.key, st, short && { height: 66, paddingTop: 10, paddingBottom: 9 }, pressed && { transform: pressed.transform, boxShadow: pressed.boxShadow ?? '0px 0px 0px transparent' }, look.id === 'blocks' && { paddingTop: short ? 5 : 8, paddingBottom: short ? 4 : 6 }, { transitionProperty: ['transform', 'borderRadius'], transitionDuration: 120, transitionTimingFunction: 'ease-out' }]}>
         {face && <LinearGradient colors={face} style={[StyleSheet.absoluteFill, corners]} />}
-        <View style={look.lamp(on, lit)} />
-        <View style={{ alignSelf: 'stretch', opacity: locked ? 0.38 : 1 }}>{children({ color: look.keyInk(on), fontSize: 14, fontWeight: look.bold, textAlign: 'center' })}</View>
+        {look.id === 'blocks' && <KeyBack id={id} on={on} />}
+        {look.id === 'blocks' ? <KeyIcon id={id} on={on} size={short ? 30 : 42} /> : <View style={look.lamp(on, lit)} />}
+        <View style={{ alignSelf: 'stretch', opacity: locked ? 0.38 : 1 }}>{children({ color: look.keyInk(on), fontSize: 14, fontWeight: look.bold, textAlign: 'center', ...(look.id === 'blocks' && SHADOW) })}</View>
       </Animated.View>
     </Pressable>
   );
 }
 
 // 8D, Crossfade and Sleep: a flat button with its name and where it stands
-function SideButton({ look, short, on, locked, name, label, onPress, children }: { look: DeckLook; short: boolean; on: boolean; locked?: boolean; name: string; label?: string; onPress: () => void; children: (style: LabelStyle) => React.ReactNode }) {
+function SideButton({ id, look, short, on, locked, name, label, onPress, children }: { id: KeyId; look: DeckLook; short: boolean; on: boolean; locked?: boolean; name: string; label?: string; onPress: () => void; children: (style: LabelStyle) => React.ReactNode }) {
   const own = look.side;
   const key = look.key(on, 1, 4);
   const ink = own ? (on ? own.inkOn : own.ink) : look.keyInk(on);
@@ -315,13 +318,19 @@ function SideButton({ look, short, on, locked, name, label, onPress, children }:
       onPress={onPress}
       accessibilityLabel={name}
       accessibilityState={{ selected: on, disabled: locked }}
-      style={[styles.sideBtn, own ? { borderRadius: 18, backgroundColor: on ? own.bgOn : own.bg } : key, { height: short ? 50 : 58 }]}
+      style={[styles.sideBtn, own ? { borderRadius: 18, backgroundColor: on ? own.bgOn : own.bg } : key, { height: short ? 50 : 58 }, look.id === 'blocks' && { flexDirection: 'row', gap: 5, paddingHorizontal: 2 }]}
     >
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: ink, fontSize: 15, lineHeight: 19, fontWeight: look.bold, opacity: locked ? 0.38 : 1 }}>{label ?? name}</Text>
-      {children({ color: ink, opacity: locked ? 0.3 : 0.7, fontSize: 12, lineHeight: 16, fontWeight: look.bold })}
+      {look.id === 'blocks' && <KeyBack id={id} on={on} />}
+      {look.id === 'blocks' && <KeyIcon id={id} on={on} size={short ? 24 : 28} />}
+      <View style={{ alignItems: 'center', flexShrink: 1 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[{ color: ink, fontSize: look.id === 'blocks' ? 13 : 15, lineHeight: 19, fontWeight: look.bold, opacity: locked ? 0.38 : 1 }, look.id === 'blocks' && SHADOW]}>{label ?? name}</Text>
+        {children({ color: ink, opacity: locked ? 0.3 : look.id === 'blocks' ? 0.95 : 0.7, fontSize: 12, lineHeight: 16, fontWeight: look.bold, ...(look.id === 'blocks' && SHADOW) })}
+      </View>
     </Tap>
   );
 }
+
+const SHADOW = { textShadowColor: 'rgba(0,0,0,0.85)', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 1 };
 
 const styles = StyleSheet.create({
   sheet: { position: 'absolute', borderCurve: 'continuous' },

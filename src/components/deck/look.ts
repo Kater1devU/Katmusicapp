@@ -11,7 +11,7 @@ import { popMode } from '../../theme/pop';
 import { skinMode } from '../../theme/skin';
 
 export interface DeckLook {
-  id: 'default' | 'dot' | 'material' | 'pop' | 'cartoon' | 'minimal';
+  id: 'default' | 'dot' | 'material' | 'pop' | 'cartoon' | 'minimal' | 'blocks';
   sheet: ViewStyle;
   ink: string; // text on the sheet
   screen: ViewStyle;

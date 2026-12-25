@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { defaultTheme } from './defaultTheme';
 import { AmbientPresetId, PRESETS, ThemePresetId } from './presets';
 import { CoverTint, useCoverTint } from './coverTint';
+import { useCoverAccent } from '../player/lockDisc';
 import { smokePalette, SMOKE_TONES, type SmokeTone } from './smokeTones';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_ORDER, POP_THEMES, popSystemTheme, setPopMode, shapeMode, type PopSettings } from './pop';
 import { isSkin, setSkinMode, skinPalette, TOON_BANDS, toonDark, toonSeed } from './skin';
@@ -75,6 +76,11 @@ function derive(t: Theme): Theme {
 export function themeUsesCover(t: Pick<Theme, 'preset' | 'style' | 'effects'>): boolean {
   const smokeCover = t.preset === 'smoke' && t.effects.smokeTone === 'cover';
   return (t.preset === 'cover' || smokeCover) && t.style === 'glass';
+}
+// "Button colour from the cover" (Settings): any other look keeps its colours, the buttons and the song bar take the cover's
+function withCoverAccent(t: Theme, tint: CoverTint | null, on: boolean): Theme {
+  if (!on || !tint || themeUsesCover(t)) return t;
+  return { ...t, colors: { ...t.colors, accent: tint.accent, accentText: tint.accent, onAccent: tint.onAccent } };
 }
 function withCover(t: Theme, tint: CoverTint | null): Theme {
   if (!themeUsesCover(t) || !tint) return t;
@@ -414,7 +420,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
     return () => setAutoLensHandler(null);
   }, []);
-  const coverTint = themeUsesCover(theme) ? rawTint : null;
+  const coverAccent = useCoverAccent();
+  const coverTint = themeUsesCover(theme) || coverAccent ? rawTint : null;
   const styleSeen = useRef(theme.style);
   const value = useMemo<ThemeContextValue>(() => {
     const patchMini = (patch: Partial<Theme['miniPlayer']>) =>
@@ -431,7 +438,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
     shapeMode.round = theme.buttonShape === 'round';
     return {
-      theme: orient(withCover(theme, coverTint), landscape),
+      theme: orient(withCoverAccent(withCover(theme, coverTint), coverTint, coverAccent), landscape),
       landscape,
       setTheme: setThemeState,
       resetTheme: () => setThemeState((t) => ({ ...defaultTheme, language: t.language })), // giữ ngôn ngữ đang chọn
@@ -509,7 +516,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setBlocksSunset: (on) => setThemeState((t) => ({ ...t, effects: { ...t.effects, blocksSunset: on } })),
       setSmokeSpeed: (speed) => setThemeState((t) => ({ ...t, effects: { ...t.effects, smokeSpeed: Math.max(0.3, Math.min(2, Math.round(speed * 100) / 100)) } })),
     };
-  }, [theme, landscape, coverTint]);
+  }, [theme, landscape, coverTint, coverAccent]);
 
   // Chờ đọc xong để không bị nháy từ giao diện mặc định sang giao diện đã lưu
   if (!ready) {
