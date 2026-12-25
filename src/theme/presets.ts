@@ -1,11 +1,11 @@
 // Các bộ màu có sẵn. Mọi màn hình (trừ Player) lấy màu từ đây qua theme.colors.
 // Thêm bộ màu mới: thêm id vào ThemePresetId, thêm một mục vào PRESETS và tên vào PRESET_ORDER.
 
-export type ThemePresetId = 'dark' | 'light' | 'green' | 'ocean' | 'latte' | 'snow' | 'sakura' | 'meteor' | 'starry' | 'aurora' | 'smoke' | 'cover';
+export type ThemePresetId = 'dark' | 'light' | 'green' | 'ocean' | 'latte' | 'snow' | 'sakura' | 'meteor' | 'starry' | 'aurora' | 'smoke' | 'blocks' | 'cover';
 
 // Các bộ có hiệu ứng nền chạy liên tục (bật/tắt bằng công tắc Hiệu ứng nền, nhớ riêng từng bộ)
-export type AmbientPresetId = 'snow' | 'green' | 'ocean' | 'latte' | 'sakura' | 'meteor' | 'starry' | 'aurora' | 'smoke';
-export const AMBIENT_PRESETS: AmbientPresetId[] = ['snow', 'green', 'ocean', 'latte', 'sakura', 'meteor', 'starry', 'aurora', 'smoke'];
+export type AmbientPresetId = 'snow' | 'green' | 'ocean' | 'latte' | 'sakura' | 'meteor' | 'starry' | 'aurora' | 'smoke' | 'blocks';
+export const AMBIENT_PRESETS: AmbientPresetId[] = ['snow', 'green', 'ocean', 'latte', 'sakura', 'meteor', 'starry', 'aurora', 'smoke', 'blocks'];
 
 export interface Palette {
   bg: string; // nền của app
@@ -219,6 +219,24 @@ export const PRESETS: Record<ThemePresetId, Palette> = {
     statusBar: 'light-content',
     switchOff: '#3E2410',
   },
+  // Blocks: a block-world evening; warm accent from the furnace fire
+  blocks: {
+    bg: '#15122A',
+    surface: '#251E3C',
+    card: 'rgba(30,24,50,0.66)',
+    text: '#FFF6E9',
+    textSecondary: '#D3C3CC',
+    accent: '#FFB45C',
+    accentText: '#FFB45C',
+    onAccent: '#241204',
+    border: 'rgba(255,220,180,0.16)',
+    skeleton: 'rgba(255,220,180,0.09)',
+    glass: 'rgba(30,22,44,0.58)',
+    glassRgb: '30,22,44',
+    glassTint: 'dark',
+    statusBar: 'light-content',
+    switchOff: '#3E3452',
+  },
   // Theo màu ảnh bìa: bảng màu gốc (tối); khi đang nghe nhạc, nền + màu nhấn lấy từ ảnh bìa bài đang phát (coverTint.ts)
   cover: {
     bg: '#101014',
@@ -239,4 +257,4 @@ export const PRESETS: Record<ThemePresetId, Palette> = {
   },
 };
 
-export const PRESET_ORDER: ThemePresetId[] = ['dark', 'light', 'green', 'ocean', 'latte', 'snow', 'sakura', 'meteor', 'starry', 'aurora', 'smoke', 'cover'];
+export const PRESET_ORDER: ThemePresetId[] = ['dark', 'light', 'green', 'ocean', 'latte', 'snow', 'sakura', 'meteor', 'starry', 'aurora', 'smoke', 'blocks', 'cover'];

@@ -1,6 +1,5 @@
 // Listening streak (08/12): a day counts when at least one song was played that day (from the local play history),
-// or when the user spent their weekly "keep streak" on it. Reaching 3 / 7 / 14 / 30 / 100 days unlocks a profile
-// border for good. Everything is on this device for now (no server copy yet).
+// or when the user spent their weekly "keep streak" on it. Profile borders are all open in this build. Everything is on this device for now (no server copy yet).
 import { useSyncExternalStore } from 'react';
 import { dbVersion, getPlayDays, kvGet, kvSet, subscribeDb } from './db';
 
@@ -14,7 +13,6 @@ export const BORDERS: { id: BorderId; days: number }[] = [
 ];
 const K_FROZEN = 'streak.frozen'; // days kept with the weekly freeze
 const K_BEST = 'streak.best';
-const K_UNLOCKED = 'streak.borders';
 const K_BORDER = 'streak.border'; // the border worn on the avatar
 const K_SEEN = 'streak.seenUnlock'; // last unlocked border Alex already announced
 
@@ -74,15 +72,6 @@ function compute(): Streak {
   }
   const best = Math.max(cur, kvGet<number>(K_BEST) ?? 0);
   if (best !== kvGet<number>(K_BEST)) later(() => kvSet(K_BEST, best));
-  const unlocked = new Set(kvGet<BorderId[]>(K_UNLOCKED) ?? []);
-  let grew = false;
-  for (const b of BORDERS) if (cur >= b.days && !unlocked.has(b.id)) (unlocked.add(b.id), (grew = true));
-  if (grew) {
-    const keep = [...unlocked];
-    later(() => kvSet(K_UNLOCKED, keep));
-  }
-  const list = BORDERS.map((b) => b.id).filter((id) => unlocked.has(id));
-  const latest = list[list.length - 1] ?? null;
   const usedThisWeek = frozen.some((f) => weekOf(f) === weekOf(today));
   return {
     current: cur,
@@ -90,9 +79,9 @@ function compute(): Streak {
     listenedToday,
     freezeLeft: !usedThisWeek,
     atRisk: !listenedToday && cur > 0,
-    unlocked: list,
+    unlocked: BORDERS.map((b) => b.id), // personal build: every border is open, no streak needed
     border: kvGet<BorderId>(K_BORDER),
-    newUnlock: latest && kvGet<string>(K_SEEN) !== latest ? latest : null,
+    newUnlock: null,
   };
 }
 

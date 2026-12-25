@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BackdropContext as Ctx, EMPTY_BACKDROP as EMPTY, type Backdrop } from './backdropContext';
 import { PixelRatio, Platform } from 'react-native';
-import { Skia, TileMode, type SkImage } from '@shopify/react-native-skia';
+import { Skia, TileMode, type SkImage, useImage } from '@shopify/react-native-skia';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useScreenSize } from '../ScreenSize';
+import { BLOCKS_IMAGES, blocksLayout } from '../../theme/effects/blocks';
 import { starryShader } from '../../theme/effects/starry';
 import { smokeShader } from '../../theme/effects/smoke';
 import { auroraSkySvg, meteorSkySvg } from '../../theme/effects/scenes';
@@ -63,7 +64,8 @@ export function GlassBackdropProvider({ children }: { children: React.ReactNode 
   }, [wanted, type, uri]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const smokeKey = theme.preset === 'smoke' ? `${theme.effects.smokeTone}|${theme.effects.smokeTone === 'cover' && cover ? cover.bg + cover.accent : ''}` : '';
-  const key = [wanted, W, H, theme.preset, type, uri, color, dim, theme.colors.glassTint, theme.colors.accent, theme.colors.bg, smokeKey, !!photo].join('|');
+  const blocksImage = useImage(theme.preset === 'blocks' ? ((theme.effects.blocksSunset ?? false) ? BLOCKS_IMAGES.sunset : BLOCKS_IMAGES.night) : null);
+  const key = [wanted, W, H, theme.preset, type, uri, color, dim, theme.colors.glassTint, theme.colors.accent, theme.colors.bg, smokeKey, !!photo, theme.effects.blocksSunset, !!blocksImage].join('|');
 
   // the cover theme changes colour on every song: wait for it to settle before redrawing
   const [built, setBuilt] = useState<{ key: string; image: SkImage | null }>({ key: '', image: null });
@@ -115,6 +117,11 @@ export function GlassBackdropProvider({ children }: { children: React.ReactNode 
       } else if (theme.preset === 'meteor' || theme.preset === 'aurora') {
         const svg = Skia.SVG.MakeFromString((theme.preset === 'aurora' ? auroraSkySvg : meteorSkySvg)(W, H));
         if (svg) c.drawSvg(svg, W, H);
+      } else if (theme.preset === 'blocks') {
+        if (blocksImage) {
+          const r = blocksLayout(W, H, theme.effects.blocksSunset ?? false).image;
+          c.drawImageRect(blocksImage, Skia.XYWHRect(0, 0, blocksImage.width(), blocksImage.height()), Skia.XYWHRect(r.x, r.y, r.w, r.h), Skia.Paint());
+        }
       } else if (theme.preset === 'starry') {
         const fx = starryShader();
         if (fx) {

@@ -120,6 +120,18 @@ export function ThemeArt({ id, size }: { id: ThemePresetId; size: number }) {
             <Path d="M40 46 q-6 -10 6 -14 q12 -4 6 -14" stroke="#C05A86" />
           </G>
         );
+      case 'blocks':
+        return (
+          <>
+            <Rect x={50} y={12} width={12} height={12} fill="#FFD27A" />
+            <Path d="M14 30 h6 v-6 h6 v-6 h12 v6 h6 v6 h6 v4 h-36z" fill="#9A4038" />
+            <Rect x={18} y={34} width={28} height={16} fill="#A87B45" />
+            <Rect x={22} y={38} width={7} height={7} fill="#FFD277" />
+            <Rect x={34} y={38} width={7} height={12} fill="#5A3E24" />
+            <Rect x={52} y={38} width={13} height={12} fill="#77777C" />
+            <Rect x={55} y={44} width={7} height={4} fill="#FF8A2A" />
+          </>
+        );
       case 'cover':
         // Album colour: a small stack of album covers in three colours
         return (

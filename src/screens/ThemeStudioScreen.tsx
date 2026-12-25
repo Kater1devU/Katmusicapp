@@ -42,7 +42,7 @@ import type { CartoonBg } from '../theme/types';
 const PAD = 16;
 // 22/12 (Tyson): only light and dark (and the phone's own setting) are offered, next to your photo or video. The other
 // colour themes are hidden, not removed: a phone already on one keeps it until another tile is picked
-const SHOWN_PRESETS = PRESET_ORDER.filter((id) => id === 'dark' || id === 'light');
+const BASIC_PRESETS = PRESET_ORDER.filter((id) => id === 'dark' || id === 'light'); // Haze only has light and dark
 
 // Gọi fn nhiều nhất mỗi `ms` một lần trong lúc kéo thanh trượt (đổi theme làm cả app vẽ lại, gọi liên tục sẽ giật);
 // lần cuối (khi nhả tay) luôn được áp dụng
@@ -131,7 +131,7 @@ function MediaTile({ kind, selected, size, uri, busy, onPress }: { kind: 'image'
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
-  const { theme, setCartoon, setDotDark, setMinimalDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed } = useTheme();
+  const { theme, setCartoon, setDotDark, setMinimalDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed, setBlocksSunset } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
   const t = useT();
@@ -263,7 +263,7 @@ export function ThemeStudioScreen() {
               changePreset(systemPreset(scheme), { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }, true);
             }}
           />
-          {SHOWN_PRESETS.map((id) => (
+          {(haze ? BASIC_PRESETS : PRESET_ORDER).map((id) => (
             <GlassTile
               key={id}
               id={id}
@@ -349,6 +349,9 @@ export function ThemeStudioScreen() {
                 />
               }
             />
+          )}
+          {theme.preset === 'blocks' && (
+            <Row title={t('studio.blocksSunset')} right={<Toggle value={theme.effects.blocksSunset ?? false} onChange={setBlocksSunset} />} />
           )}
           {theme.preset === 'smoke' && (
             <View style={styles.block}>

@@ -31,6 +31,8 @@ import { getLiveRate } from '../player/fxEngine';
 import { playClock, usePlayerPick } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
 import { useT } from '../i18n';
+import { useTheme } from '../theme/ThemeProvider';
+import { FIRE_COLORS, fireLevel } from '../theme/effects/blocks';
 
 const ROOM = require('../../assets/cartoon/fp-room.jpg');
 const LOGS = require('../../assets/cartoon/fp-logs.png');
@@ -39,6 +41,53 @@ const PILLOWS_PAUSE = require('../../assets/cartoon/fp-btns-pause.png');
 // the same pillows in gold: shuffle, repeat or like switched on (the heart is filled in red there)
 const PILLOWS_ON = require('../../assets/cartoon/fp-btns-on.png');
 const DOOR = require('../../assets/cartoon/door.jpg');
+
+// ---- the block-world room (our own art), for the Blocks theme: the same layout, other pictures. The person, dog and cat
+// are separate small pictures (stage units) that only rotate / stretch over the room
+const BLOCK_ART = {
+  room: require('../../assets/blocks/fp-room.webp'),
+  logs: require('../../assets/blocks/fp-logs.webp'),
+  play: require('../../assets/blocks/fp-play.webp'),
+  pause: require('../../assets/blocks/fp-pause.webp'),
+  on: require('../../assets/blocks/fp-on.webp'),
+  door: require('../../assets/blocks/fp-door.webp'),
+  knob: require('../../assets/blocks/fp-knob.webp'), // a block of dirt on the time bar
+};
+const CARTOON_ART = { room: ROOM, logs: LOGS, play: PILLOWS_PLAY, pause: PILLOWS_PAUSE, on: PILLOWS_ON, door: DOOR };
+const useBlocks = () => {
+  const { theme } = useTheme();
+  return theme.style !== 'cartoon' && theme.preset === 'blocks';
+};
+const PARTS = [
+  { id: 3, src: require('../../assets/blocks/fp-part3.webp'), x: 8.33, y: 590.67, w: 12.00, h: 29.67, px: 13.7, py: 616.7 },
+  { id: 5, src: require('../../assets/blocks/fp-part5.webp'), x: 364.33, y: 614.33, w: 25.00, h: 32.67, px: 383.5, py: 634.1 },
+  { id: 4, src: require('../../assets/blocks/fp-part4.webp'), x: 338.67, y: 607.33, w: 41.33, h: 42.33, px: 360.7, py: 639.5 },
+  { id: 2, src: require('../../assets/blocks/fp-part2.webp'), x: 22.67, y: 565.67, w: 29.00, h: 35.00, px: 35.6, py: 594.1 },
+  { id: 1, src: require('../../assets/blocks/fp-part1.webp'), x: 26.33, y: 680.67, w: 55.67, h: 66.67, px: 54.5, py: 734.0 },
+];
+function RoomPart({ part, time }: { part: (typeof PARTS)[number]; time: SharedValue<number> }) {
+  const img = useImage(part.src);
+  const id = part.id;
+  const tf = useDerivedValue(() => {
+    const t = time.value;
+    const now = (every: number, long: number) => (t % every < long ? Math.sin((Math.PI * (t % every)) / long) : 0);
+    let deg = 0, dy = 0, sy = 1;
+    if (id === 1) {
+      deg = 4 * Math.sin(Math.PI * 1.6 * t);
+      dy = 1.4 * Math.abs(Math.sin(Math.PI * 1.6 * t));
+    } else if (id === 2) deg = 9 * now(6, 1.8);
+    else if (id === 3) deg = 18 * Math.sin(2 * Math.PI * 2.4 * t);
+    else if (id === 4) sy = 1 + 0.035 * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 3.2));
+    else deg = -22 * now(4, 1.2);
+    return [{ translateY: dy }, { rotate: (deg * Math.PI) / 180 }, { scaleY: sy }];
+  });
+  if (!img) return null;
+  return (
+    <Group origin={vec(part.px, part.py)} transform={tf}>
+      <SkImage image={img} x={part.x} y={part.y} width={part.w} height={part.h} fit="fill" />
+    </Group>
+  );
+}
 
 // ---- the stage (numbers from the approved mock, fireplace/build3.py)
 const SW = 390;
@@ -96,7 +145,7 @@ function tear(b: ReturnType<typeof Skia.PathBuilder.Make>, cx: number, by: numbe
   b.close();
 }
 // one row of flames at time t: four nested colours (red outside, pale yellow inside) and a soft glow under them
-function flames(list: number[][], t: number, base: number) {
+function flames(list: number[][], t: number, base: number, _square: boolean) {
   'worklet';
   const P = list.map(([x, w, h, p]) => [x, w, h * (1 + 0.16 * Math.sin(t * 6.3 + p * 2.3) + 0.07 * Math.sin(t * 10.7 + p * 4.1)), 5 * Math.sin(t * 3.1 + p) + 2.2 * Math.sin(t * 7.9 + p * 3)]);
   const glow = Skia.PathBuilder.Make();
@@ -174,6 +223,37 @@ function CandleFlame({ of, time }: { of: (typeof CANDLES)[number]; time: SharedV
     </>
   );
 }
+// the block torches' flames: three small squares that step a few times a second
+function TorchFlame({ of, time }: { of: (typeof CANDLES)[number]; time: SharedValue<number> }) {
+  const [x, y, , , r, p] = of;
+  const step = useDerivedValue(() => {
+    const n = Math.floor(time.value * 7 + p * 3);
+    return ((n * 37) % 5) - 2;
+  });
+  const flame = useDerivedValue(() => {
+    const b = Skia.PathBuilder.Make();
+    b.addRect(Skia.XYWHRect(x - 3.5, y - 11 - step.value * 0.7, 7, 8 + step.value * 0.7));
+    return b.build();
+  });
+  const tip = useDerivedValue(() => {
+    const b = Skia.PathBuilder.Make();
+    b.addRect(Skia.XYWHRect(x - 1.5 + step.value * 0.6, y - 16 - step.value, 3.5, 3.5));
+    return b.build();
+  });
+  const lit = useDerivedValue(() => 0.36 + 0.03 * step.value);
+  return (
+    <>
+      <Path path={flame} color="#FFA12E" />
+      <Rect x={x - 2} y={y - 7} width={4} height={5} color="#FFF0A8" />
+      <Path path={tip} color="#FFD45A" />
+      <Group blendMode="screen" opacity={lit}>
+        <Circle cx={x} cy={y - 8} r={r}>
+          <RadialGradient c={vec(x, y - 8)} r={r} colors={['rgba(255,211,107,0.9)', 'rgba(255,190,90,0.3)', 'rgba(255,190,90,0)']} positions={[0, 0.4, 1]} />
+        </Circle>
+      </Group>
+    </>
+  );
+}
 const TRACK = { x0: 80, x1: 488, yc: FD * 0.5, r: 30 };
 
 function useNow(active: boolean, duration: number) {
@@ -197,6 +277,9 @@ const clock = (s: number) => {
 
 export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const blocks = useBlocks();
+  const art = blocks ? BLOCK_ART : CARTOON_ART;
+  const coverR = blocks ? 2 : COVER.r;
   const win = useScreenSize();
   const reduced = useReducedMotion();
   const stage = usePlayerTransition();
@@ -230,8 +313,8 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     frame.setActive(running);
   }, [running, frame]);
-  const back = useDerivedValue(() => flames(BACK, time.value, FB.fire + 8));
-  const front = useDerivedValue(() => flames(FRONT, time.value + 0.4, FB.fire + 12));
+  const back = useDerivedValue(() => flames(blocks ? [] : BACK, time.value, FB.fire + 8, false));
+  const front = useDerivedValue(() => flames(blocks ? [] : FRONT, time.value + 0.4, FB.fire + 12, false));
   const backGlow = useDerivedValue(() => back.value.glow);
   const frontGlow = useDerivedValue(() => front.value.glow);
   const b0 = useDerivedValue(() => back.value.layers[0]);
@@ -254,6 +337,28 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
     }
     return b.build();
   });
+  // the block room's fire: a grid of 6-point pixels, stepped 15 times a second
+  const fireStep = useDerivedValue(() => Math.floor(time.value * 15));
+  const pixels = useDerivedValue(() => {
+    const layers = [0, 1, 2, 3].map(() => Skia.PathBuilder.Make());
+    if (blocks) {
+      const P = 6, cols = 32, rows = 20;
+      const left = (FB.x0 + FB.x1) / 2 - (cols * P) / 2;
+      const t = fireStep.value / 15;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const v = fireLevel(c, r, cols, rows, t);
+          // each colour covers its own cells and all the hotter ones under it
+          for (let l = 0; l < v; l++) layers[l].addRect(Skia.XYWHRect(left + c * P, FB.fire + 6 - (r + 1) * P, P + 0.3, P + 0.3));
+        }
+      }
+    }
+    return layers.map((b) => b.build());
+  });
+  const p0 = useDerivedValue(() => pixels.value[0]);
+  const p1 = useDerivedValue(() => pixels.value[1]);
+  const p2 = useDerivedValue(() => pixels.value[2]);
+  const p3 = useDerivedValue(() => pixels.value[3]);
   const glowOp = useDerivedValue(() => 0.85 + 0.15 * Math.sin(time.value * 6.1) + 0.06 * Math.sin(time.value * 13.7));
   const coverGlow = useAnimatedStyle(() => ({ opacity: 0.08 + 0.05 * Math.sin(time.value * 6.1) }));
 
@@ -264,8 +369,9 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const toon12 = useFont(require('../../assets/fonts/ZyxToon-Black.ttf'), 13);
   const titleFit = useMemo(() => (hand26 ? fitLine(hand26, title, TITLE_W, TITLE_MIN / TITLE_MAX) : null), [hand26, title]);
   const artistFit = useMemo(() => (toon12 ? fitLine(toon12, artist, 250, 0.8) : null), [toon12, artist]);
-  const room = useImage(ROOM);
-  const logs = useImage(LOGS);
+  const room = useImage(art.room);
+  const logs = useImage(art.logs);
+  const knob = useImage(blocks ? BLOCK_ART.knob : null);
 
   // ---- the time bar on the hearth
   const pos = useNow(stage.active, duration);
@@ -448,7 +554,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
     return (
       <PillowButton key={key} label={label} selected={selected} reduced={!!reduced} onPress={onPress} style={at(left, top, w, h)} pillow={{ position: 'absolute', left: (x0 - left) * k, top: (y0 - top) * k, width: (x1 - x0) * k, height: (y1 - y0) * k }}>
         {/* both pictures stay mounted, so switching never flashes an empty pillow while one is decoded */}
-        {([[isPlaying ? PILLOWS_PAUSE : PILLOWS_PLAY, !selected], [PILLOWS_ON, !!selected]] as const).map(([src, show], i) =>
+        {([[isPlaying ? art.pause : art.play, !selected], [art.on, !!selected]] as const).map(([src, show], i) =>
           i === 1 && selected == null ? null : (
             <Image key={i} source={src} fadeDuration={0} style={{ position: 'absolute', left: (PILLOWS_AT.x - x0) * k, top: (PILLOWS_AT.y - y0) * k, width: PILLOWS_AT.w * k, height: PILLOWS_AT.h * k, opacity: show ? 1 : 0 }} />
           )
@@ -495,7 +601,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       {stage.active ? <StatusBar barStyle="light-content" /> : null}
       <Animated.View style={[StyleSheet.absoluteFill, roomStyle]}>
       {/* the plain picture stays underneath until the canvas has decoded its own copy */}
-      <Image source={ROOM} style={at(0, 0, SW, SH)} />
+      <Image source={art.room} style={at(0, 0, SW, SH)} />
       {/* One canvas for the picture and everything that glows: light is mixed with the bricks and the wood ("screen"),
           and that only works on the same canvas. On a canvas of its own it lay over the room like fog (22/12) */}
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -518,6 +624,13 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
               <Path key={`f${i}`} path={fl[i]} color={c} />
             ))}
           </Group>
+          {blocks ? (
+            <Group clip={fireClip}>
+              {[p0, p1, p2, p3].map((path, i) => (
+                <Path key={i} path={path} color={FIRE_COLORS[i]} />
+              ))}
+            </Group>
+          ) : null}
           {logs ? <SkImage image={logs} x={LOGS_AT.x} y={LOGS_AT.y} width={LOGS_AT.w} height={LOGS_AT.h} fit="fill" /> : null}
           <Group clip={fireClip}>
             <Path path={sparks} color="#FFE08A" />
@@ -557,8 +670,9 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
               <RadialGradient c={vec(195, 528.8)} r={380} colors={['rgba(255,179,92,0.4)', 'rgba(255,138,61,0.1)', 'rgba(255,138,61,0)']} positions={[0, 0.5, 1]} />
             </Circle>
           </Group>
+          {blocks ? PARTS.map((part) => <RoomPart key={part.id} part={part} time={time} />) : null}
           {CANDLES.map((c) => (
-            <CandleFlame key={c[0]} of={c} time={time} />
+            blocks ? <TorchFlame key={c[0]} of={c} time={time} /> : <CandleFlame key={c[0]} of={c} time={time} />
           ))}
           {/* the time bar on the hearth: milk white, a cookie as the knob */}
           <Path path={barHalo} color="#7A3418" opacity={0.35} />
@@ -570,17 +684,29 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
           <Group transform={chipsTf}>
             <Oval x={-13} y={0} width={26} height={9} color="#2A0C08" opacity={0.35} />
           </Group>
-          <Path path={cookieEdge} color="#9A5A24" />
-          <Path path={cookiePath} color="#D99A4E" />
+          {blocks ? (
+            knob ? (
+              <Group transform={chipsTf}>
+                <SkImage image={knob} x={-9} y={-12} width={18} height={21} fit="fill" sampling={{ filter: FilterMode.Nearest, mipmap: MipmapMode.None }} />
+              </Group>
+            ) : null
+          ) : (
+            <>
+              <Path path={cookieEdge} color="#9A5A24" />
+              <Path path={cookiePath} color="#D99A4E" />
+            </>
+          )}
+          {blocks ? null : (
           <Group transform={chipsTf}>
             {[[-6, -1, 1.7], [1, -3, 1.5], [5, 1, 1.8], [-1, 2.5, 1.4], [7.5, -2.5, 1.2], [-8, 2, 1.1], [2, 0, 1]].map(([cx, cy, r], i) => (
               <Circle key={i} cx={cx} cy={cy} r={r} color="#4A2414" />
             ))}
           </Group>
+          )}
         </Group>
       </Canvas>
       {/* the cover on the chimney wall, warmed by the fire */}
-      <View style={[at(COVER.x, COVER.y, COVER.s, COVER.s), { borderRadius: COVER.r * k, borderCurve: 'circular', overflow: 'hidden', backgroundColor: track.color ?? '#233A63' }]}>
+      <View style={[at(COVER.x, COVER.y, COVER.s, COVER.s), { borderRadius: coverR * k, borderCurve: 'circular', overflow: 'hidden', backgroundColor: track.color ?? '#233A63' }]}>
         {track.thumb ? <SmartImage url={track.thumb} size={Math.round(COVER.s * k * 3)} style={StyleSheet.absoluteFill} /> : null}
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 7 * k, backgroundColor: 'rgba(30,12,44,0.38)' }} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FF9A50' }, coverGlow]} />
@@ -597,7 +723,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
 
       {/* the time at both ends of the hearth's front */}
       {([[83.4, clock(scrub ?? pos.t)], [303.1, clock(pos.d)]] as const).map(([x, s]) => (
-        <Text key={x} style={[styles.time, { left: ox + (x - 30) * k, top: oy + 588 * k, width: 60 * k, fontSize: 10 * k }]}>{s}</Text>
+        <Text key={x} style={[styles.time, { left: ox + (x - 30) * k, top: oy + 588 * k, width: 60 * k, fontSize: 10 * k }, blocks && { color: '#FFF1D8', textShadowColor: 'rgba(30,10,0,0.9)' }]}>{s}</Text>
       ))}
 
       {/* the pillows on the rug (drawn in the room's perspective; the play pillow shows play or pause) */}
@@ -683,7 +809,8 @@ function Door({ door, swing, W, H }: { door: SharedValue<number>; swing: SharedV
   const leafOp = useDerivedValue(() => (swing.value > 0.995 ? 0 : 1));
   const shade = useDerivedValue(() => 0.55 * swing.value);
   const shape = useMemo(() => Skia.RRectXY(Skia.XYWHRect(0, 0, W, H), 45 * k, 45 * k), [W, H, k]);
-  const wood = useImage(DOOR);
+  const blocks = useBlocks();
+  const wood = useImage(blocks ? BLOCK_ART.door : DOOR);
   const dim = useAnimatedStyle(() => ({ opacity: 0.6 * (1 - swing.value) }));
   const frost = useDerivedValue(() => 1 - interpolate(door.value, [0.55, 1], [0, 1], 'clamp'));
   const flakes = useDerivedValue(() => {
@@ -698,12 +825,12 @@ function Door({ door, swing, W, H }: { door: SharedValue<number>; swing: SharedV
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, hide]}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#0B0610' }, dim]} />
       <Canvas style={StyleSheet.absoluteFill}>
-        <Group opacity={frost}>
+        {blocks ? null : <Group opacity={frost}>
           <Rect x={0} y={0} width={W} height={H}>
             <RadialGradient c={vec(W / 2, H / 2)} r={H * 0.62} colors={['rgba(255,255,255,0)', 'rgba(235,245,255,0.5)', 'rgba(255,255,255,0.85)']} positions={[0.5, 0.82, 1]} />
           </Rect>
-        </Group>
-        <Path path={flakes} color="#FFFFFF" opacity={flakeOp} />
+        </Group>}
+        {blocks ? null : <Path path={flakes} color="#FFFFFF" opacity={flakeOp} />}
         {wood ? (
           <Group transform={leaf} opacity={leafOp}>
             <Group clip={shape}>

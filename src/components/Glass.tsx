@@ -423,9 +423,24 @@ export function GlassFill({ sunk,
       {/* solid: things that must stay readable over anything (dock, mini player, popups) get a little more of the theme colour */}
       {solid > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(${glassRgb},${(solid * (seeThrough ? 0.1 : img ? 0.16 : 0.3) + (Platform.OS === 'android' && !img ? 0.15 : 0)).toFixed(2)})` }]} />}
       {!!rimShadow(look.rim, dark) && <View style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, boxShadow: rimShadow(look.rim, dark) }]} />}
+      {(dock || chrome) && material === 'liquid' && <LiquidRim radius={radius} dark={dark} />}
       {/* Increase Contrast: a little more of the theme colour under the text and a clear edge */}
       {a11y.moreContrast && <View style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, backgroundColor: `rgba(${glassRgb},0.35)`, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.4)' }]} />}
     </View>
+  );
+}
+
+// A drawn stand-in for liquid glass on the floating bars (dock, mini player): light caught along the top and bottom edges,
+// a slight pink / blue colour split at the two ends and a soft sheen. Nothing is bent and nothing is redrawn per frame.
+function LiquidRim({ radius, dark }: { radius: number; dark: boolean }) {
+  const k = dark ? 1 : 1.35; // light glass needs a stronger highlight to show
+  const white = (a: number) => `rgba(255,255,255,${Math.min(1, a * k).toFixed(2)})`;
+  return (
+    <>
+      <LinearGradient colors={[white(0.16), white(0.02), white(0), white(0.07)]} locations={[0, 0.35, 0.65, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.35, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, boxShadow: 'inset 7px 0px 10px -4px rgba(255,120,190,0.34), inset -7px 0px 10px -4px rgba(90,200,255,0.34)' }]} />
+      <View style={[StyleSheet.absoluteFill, EDGE, { borderRadius: radius, boxShadow: `inset 0px 1.5px 1px -0.5px ${white(0.62)}, inset 0px -1.5px 1px -0.5px ${white(0.34)}, inset 0px 0px 8px ${white(0.1)}` }]} />
+    </>
   );
 }
 

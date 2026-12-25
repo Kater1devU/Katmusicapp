@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Image, StyleSheet, View } from 'react-native';
 import { BlendMode, Canvas, FilterMode, Fill, ImageSVG, MipmapMode, Picture, Shader, Skia, TileMode, type SkCanvas, type SkImage, type SkRect } from '@shopify/react-native-skia';
-import { Easing, makeMutable, useDerivedValue, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, makeMutable, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 
 // Đồng hồ chung cho mọi lớp hiệu ứng: hạt rơi / sao băng tính hoàn toàn theo thời gian t, nên hai lớp cùng một t
 // vẽ ra y hệt nhau. Nhờ vậy bản sao nền trong trang đang vuốt quay lại khớp đúng với nền chung phía sau
@@ -37,6 +37,7 @@ import { useScreenSize } from '../../components/ScreenSize';
 import { starryBand, starryShader } from './starry';
 import { auroraSkySvg, LOOSE_PETAL_PATH, meteorSkySvg, PETAL_PATH } from './scenes';
 import { smokeShader } from './smoke';
+import { BLOCKS_IMAGES, BLOCKS_NIGHT_BASE, BLOCKS_PARTS, blocksLayout, FIRE_COLORS, fireLevel, IH, IW } from './blocks';
 import { smokeUniformColors } from '../smokeTones';
 import { useCoverTint } from '../coverTint';
 
@@ -93,6 +94,7 @@ function pickEffect(theme: ReturnType<typeof useTheme>['theme']): React.ReactEle
   if (theme.preset === 'meteor' && on.meteor) return <MeteorShower level={theme.effects.meteorLevel ?? 1} />;
   if (theme.preset === 'starry' && on.starry) return <StarryDrift />;
   if (theme.preset === 'aurora' && on.aurora) return <AuroraRibbons />;
+  if (theme.preset === 'blocks' && on.blocks && !onMedia) return <BlocksScene />;
   // Khói phủ kín nền nên chỉ chạy khi nền là màu của bộ (người dùng đặt ảnh / video thì để thấy ảnh của họ)
   if (theme.preset === 'smoke' && on.smoke && !onMedia) return <SmokeSky live />;
   return null;
@@ -108,6 +110,9 @@ export function ThemeScene() {
   if (theme.preset === 'starry' && theme.background.type === 'preset') return <StarrySky full={!theme.effects.ambient.starry} />;
   // Khói màu: luôn có một khung khói đứng yên làm nền (tắt hiệu ứng, trang đang vuốt quay lại...). Bật hiệu ứng thì lớp khói chạy phủ lên
   if (theme.preset === 'smoke' && theme.background.type === 'preset') return <SmokeSky live={false} />;
+  if (theme.preset === 'blocks' && theme.background.type === 'preset') {
+    return <Image pointerEvents="none" source={(theme.effects.blocksSunset ?? false) ? BLOCKS_IMAGES.sunset : BLOCKS_IMAGES.night} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />;
+  }
   return <SvgScene />;
 }
 
@@ -267,6 +272,153 @@ function StarryDrift() {
   return <Layer picture={picture} />;
 }
 
+
+// Blocks. At night the person nods along, the dog tilts its head and wags, the cat breathes and flicks its tail: each is
+// a small picture that is only rotated / scaled over the still scene. Fire, smoke and fireflies are drawn on top.
+function BlocksScene() {
+  const { width, height } = useScreenSize();
+  const sunset = useTheme().theme.effects.blocksSunset ?? false;
+  const clock = useAmbientClock();
+  const { image } = blocksLayout(width, height, sunset);
+  return (
+    <>
+      {!sunset && (
+        <>
+          <Image source={BLOCKS_NIGHT_BASE} resizeMode="stretch" style={{ position: 'absolute', left: image.x, top: image.y, width: image.w, height: image.h }} />
+          {BLOCKS_PARTS.map((part) => (
+            <BlocksPart key={part.id} part={part} clock={clock} image={image} />
+          ))}
+        </>
+      )}
+      <BlocksFire />
+    </>
+  );
+}
+
+function BlocksPart({ part, clock, image }: { part: (typeof BLOCKS_PARTS)[number]; clock: { value: number }; image: { x: number; y: number; w: number; h: number } }) {
+  const k = image.w / IW;
+  const [x0, y0, x1, y1] = part.box;
+  const id = part.id;
+  const motion = useAnimatedStyle(() => {
+    const t = clock.value / 1000;
+    // 0 → 1 → 0 once every `every` seconds, taking `long` seconds
+    const now = (every: number, long: number) => (t % every < long ? Math.sin((Math.PI * (t % every)) / long) : 0);
+    let deg = 0;
+    let dy = 0;
+    let sy = 1;
+    if (id === 1) {
+      deg = 4 * Math.sin(Math.PI * 1.6 * t);
+      dy = 4 * k * Math.abs(Math.sin(Math.PI * 1.6 * t));
+    } else if (id === 2) deg = 9 * now(6, 1.8);
+    else if (id === 3) deg = 18 * Math.sin(2 * Math.PI * 2.4 * t);
+    else if (id === 4) sy = 1 + 0.035 * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 3.2));
+    else deg = -22 * now(4, 1.2);
+    return { transform: [{ translateY: dy }, { rotate: `${deg}deg` }, { scaleY: sy }] };
+  });
+  return (
+    <Animated.Image
+      source={part.src}
+      resizeMode="stretch"
+      style={[
+        {
+          position: 'absolute',
+          left: image.x + x0 * k,
+          top: image.y + y0 * k,
+          width: (x1 - x0) * k,
+          height: (y1 - y0) * k,
+          transformOrigin: [(part.pivot[0] * IW - x0) * k, (part.pivot[1] * IH - y0) * k, 0],
+        },
+        motion,
+      ]}
+    />
+  );
+}
+
+// The only other moving things are the furnace flames, a few sparks and square puffs of chimney smoke. Flames step
+// 8 times a second so they flicker like pixels.
+function BlocksFire() {
+  const { width, height } = useScreenSize();
+  const clock = useAmbientClock(true);
+  const sunset = useTheme().theme.effects.blocksSunset ?? false;
+  const picture = useDerivedValue(() => {
+    const t = clock.value / 1000;
+    const { B, fire, smoke } = blocksLayout(width, height, sunset);
+    const rec = Skia.PictureRecorder();
+    const canvas = rec.beginRecording(Skia.XYWHRect(0, 0, width, height));
+    const paint = Skia.Paint();
+    const paintColor = (color: string, a: number) => {
+      paint.setColor(Skia.Color(color));
+      paint.setAlphaf(a);
+    };
+    // a point of the furnace mouth: u across, v up from its floor
+    const px = (u: number, v: number) => {
+      const bx = fire.bl.x + (fire.br.x - fire.bl.x) * u;
+      const by = fire.bl.y + (fire.br.y - fire.bl.y) * u;
+      const tx = fire.tl.x + (fire.tr.x - fire.tl.x) * u;
+      const ty = fire.tl.y + (fire.tr.y - fire.tl.y) * u;
+      return { x: bx + (tx - bx) * v, y: by + (ty - by) * v };
+    };
+    // pixel fire on the four-corner shape: the camp fire is bigger than the furnace mouth
+    const cols = sunset ? 8 : 12;
+    const rows = sunset ? 6 : 14;
+    const ft = Math.floor(t * 15) / 15;
+    const layers = FIRE_COLORS.map(() => Skia.PathBuilder.Make());
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const v = fireLevel(c, r, cols, rows, ft);
+        if (!v) continue;
+        const a = px(c / cols, r / rows);
+        const b = px((c + 1) / cols, r / rows);
+        const d = px((c + 1) / cols, (r + 1) / rows);
+        const e = px(c / cols, (r + 1) / rows);
+        for (let l = 0; l < v; l++) {
+          const path = layers[l];
+          path.moveTo(a.x, a.y);
+          path.lineTo(b.x + 0.4, b.y);
+          path.lineTo(d.x + 0.4, d.y - 0.4);
+          path.lineTo(e.x, e.y - 0.4);
+          path.close();
+        }
+      }
+    }
+    for (let l = 0; l < layers.length; l++) {
+      paintColor(FIRE_COLORS[l], sunset ? 1 : 0.92);
+      canvas.drawPath(layers[l].detach(), paint);
+    }
+    for (let i = 0; i < 6; i++) {
+      const k = (t * 0.45 + rnd(i, 3)) % 1;
+      const p = px(rnd(i, 5), 0.5);
+      paintColor('#FFC25A', 1 - k);
+      canvas.drawRect(Skia.XYWHRect(p.x + Math.sin(k * 6 + i) * B * 0.3, p.y - k * B * 2.8, B * 0.12, B * 0.12), paint);
+    }
+    for (let i = 0; i < 5; i++) {
+      const k = (t * 0.12 + i / 5) % 1;
+      const s = B * (0.5 + 0.9 * k);
+      paintColor('#E8E2EA', (sunset ? 0.34 : 0.14) * (1 - k));
+      canvas.drawRect(Skia.XYWHRect(smoke.x - s / 2 + k * B * 2, smoke.y - s - k * B * 5, s, s), paint);
+    }
+    if (!sunset) {
+      // the fire light breathing over everything near it, and a few fireflies
+      const { image } = blocksLayout(width, height, sunset);
+      const flick = 0.1 + 0.06 * Math.sin(t * 11) + 0.04 * Math.sin(t * 23.7);
+      const glow = Skia.Paint();
+      const c = { x: image.x + image.w * 0.5, y: image.y + image.h * 0.692 };
+      const r = image.w * 0.62;
+      glow.setShader(Skia.Shader.MakeRadialGradient(c, r, [Skia.Color('rgba(255,120,30,1)'), Skia.Color('rgba(255,120,30,0)')], null, TileMode.Clamp));
+      glow.setAlphaf(Math.max(0, flick));
+      glow.setBlendMode(BlendMode.Screen);
+      canvas.drawCircle(c.x, c.y, r, glow);
+      for (let i = 0; i < 10; i++) {
+        const x = image.x + (rnd(i, 11) * 0.9 + 0.05) * image.w + B * 0.4 * Math.sin(t * 0.5 + i * 2);
+        const y = image.y + (0.45 + 0.3 * rnd(i, 12)) * image.h + B * 0.3 * Math.sin(t * 0.8 + i);
+        paintColor('#D2FF78', Math.max(0, Math.sin(t * (1 + rnd(i, 13)) * 2 + i * 1.7)));
+        canvas.drawRect(Skia.XYWHRect(x, y, B * 0.09, B * 0.09), paint);
+      }
+    }
+    return rec.finishRecordingAsPicture();
+  });
+  return <Layer picture={picture} />;
+}
 
 // ---------- Ảnh mẫu hạt (tuyết, lá, hạt cà phê, cánh hoa) ----------
 // Trước đây MỖI khung hình (60 lần / giây, trên luồng giao diện) đều đọc lại hình từ chuỗi SVG, tạo lại cọ vẽ rồi vẽ từng hạt

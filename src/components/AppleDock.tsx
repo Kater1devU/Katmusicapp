@@ -37,7 +37,7 @@ export const amBottom = (insetBottom: number) => Math.max(14, insetBottom - 8);
 // Phần cuối trang cần chừa để mục cuối kéo lên được khỏi dock + mini player
 export const amEndPadding = (insetBottom: number) => amBottom(insetBottom) + AM.H + AM.MGAP + (skinMode.id === 'cartoon' ? 12 : 0) + AM.MH + 12 - insetBottom;
 
-const SNAP = { stiffness: 420, damping: 32, mass: 1 };
+const SNAP = { stiffness: 420, damping: 25.4, mass: 1 }; // damping ratio 0.62: the selection overshoots a little, like liquid
 const LENS = { stiffness: 600, damping: 38, mass: 1 };
 const SQUISH = { stiffness: 600, damping: 28, mass: 1 };
 
@@ -314,7 +314,10 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const dropY = H + MGAP - (H - MH) / 2; // đầy đủ: nằm trên thanh; thu: hạ xuống ngang hàng thanh
   const pp = playerProgress;
   const cart = skinMode.id === 'cartoon' ? theme.cartoon : undefined;
-  const fadeTo = cart ? toonSky(cart, theme.colors.bg) : isMinimal() ? theme.colors.bg : null;
+  // Glass: the page fades softly into its own colour behind the floating bars, so their text stays readable. Not over a
+  // photo or video background (a solid band would show), and only for a #rrggbb colour (alpha is appended below)
+  const glassFade = theme.style === 'glass' && (theme.background.type === 'preset' || !theme.background.uri) && /^#[0-9a-f]{6}$/i.test(theme.colors.bg);
+  const fadeTo = cart ? toonSky(cart, theme.colors.bg) : isMinimal() || glassFade ? theme.colors.bg : null;
   const scrim = useAnimatedStyle(() => ({ transform: [{ translateY: c.value * (track ? MH + MGAP : 0) }] }));
   // two pills laid out once (11/12): the full-width one above the bar and the short one beside the round button.
   // The full one sinks and fades out, the short one settles in from above — no width changes, no text re-flow per frame
@@ -365,7 +368,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
           background before it gets there (over ice and night snow: into that picture's own colour; not over your photo or video) */}
       {fadeTo ? (
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: bottom + H + MGAP + MH + 34 }, scrim]}>
-          <LinearGradient colors={[`${fadeTo}00`, `${fadeTo}D9`, fadeTo]} locations={[0, 0.42, 1]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={glassFade ? [`${fadeTo}00`, `${fadeTo}99`, `${fadeTo}F2`] : [`${fadeTo}00`, `${fadeTo}D9`, fadeTo]} locations={glassFade ? [0, 0.5, 1] : [0, 0.42, 1]} style={StyleSheet.absoluteFill} />
         </Animated.View>
       ) : null}
       <View pointerEvents="box-none" style={[styles.layer, { left: 0, right: 0, bottom, height: H + MGAP + MH + 20 }]}>

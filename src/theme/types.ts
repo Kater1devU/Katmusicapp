@@ -70,7 +70,7 @@ export interface Theme {
   // Hiệu ứng nền của từng bộ: tuyết rơi (Snow), lá rơi (Green), bong bóng + cá (Ocean), hạt cà phê (Latte)
   // meteorLevel: mật độ sao băng của bộ Mưa sao băng (0 = ít, 1 = vừa, 2 = nhiều, 3 = bão sao băng)
   // smokeTone: dải màu của bộ Khói màu · smokeSpeed: tốc độ khói (0.3 = rất chậm … 2 = nhanh)
-  effects: { ambient: Record<AmbientPresetId, boolean>; meteorLevel?: number; smokeTone?: SmokeTone; smokeSpeed?: number };
+  effects: { ambient: Record<AmbientPresetId, boolean>; meteorLevel?: number; smokeTone?: SmokeTone; smokeSpeed?: number; blocksSunset?: boolean };
   dock: {
     position: Position;
     items: TabId[];

@@ -19,7 +19,7 @@ export const defaultTheme: Theme = {
   pop: { theme: 'paper', followSystem: false, line: 'bold', shadow: 'short', shadowColor: 'ink', pattern: 'plain' },
   glass: { blur: 15, material: 'liquid', neon: '', lens: true }, // default: Liquid (iOS) — iOS glass on the dock, refracting glass on cards (06/12)
   buttonShape: 'square',
-  effects: { ambient: { snow: true, green: true, ocean: true, latte: true, sakura: true, meteor: true, starry: true, aurora: true, smoke: true }, meteorLevel: 1, smokeTone: 'coffee', smokeSpeed: 1 },
+  effects: { ambient: { snow: true, green: true, ocean: true, latte: true, sakura: true, meteor: true, starry: true, aurora: true, smoke: true, blocks: true }, blocksSunset: false, meteorLevel: 1, smokeTone: 'coffee', smokeSpeed: 1 },
   dock: {
     position: 'bottom',
     items: ['home', 'search', 'library', 'settings'],

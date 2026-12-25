@@ -33,13 +33,6 @@ import {
 import { useStreak } from '../data/streak';
 import type { StringKey } from '../i18n';
 
-// accessories still to come, unlocked by the listening streak (days)
-const LOCKED: { icon: React.ComponentProps<typeof Ionicons>['name']; key: StringKey; days: number }[] = [
-  { icon: 'gift-outline', key: 'alex.acc.bow', days: 7 },
-  { icon: 'trophy-outline', key: 'alex.acc.crown', days: 14 },
-  { icon: 'glasses-outline', key: 'alex.acc.glasses', days: 30 },
-  { icon: 'happy-outline', key: 'alex.acc.ears', days: 60 },
-];
 const MOODS: AlexMood[] = ['open', 'happy', 'sad', 'sleepy', 'asleep', 'blink'];
 
 export function AlexScreen() {
@@ -161,17 +154,6 @@ export function AlexScreen() {
                 </Tap>
               );
             })}
-          </View>
-          <Text style={[styles.label, { color: text, opacity: 0.8 }]}>{t('alex.lockedTitle')}</Text>
-          <View style={styles.grid}>
-            {LOCKED.map((x) => (
-              <View key={x.key} style={[styles.tile, { opacity: 0.55 }]}>
-                <GlassFill radius={20} solid={0.35} slab />
-                <Ionicons name={x.icon} size={26} color={text} />
-                <Text style={{ color: text, fontSize: 12, fontWeight: '600', marginTop: 6 }}>{t(x.key)}</Text>
-                <Text style={{ color: textSecondary, fontSize: 11 }}>{t('alex.needDays', { n: x.days, have: streak.current })}</Text>
-              </View>
-            ))}
           </View>
         </View>
       )}

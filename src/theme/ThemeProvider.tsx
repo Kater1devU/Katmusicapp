@@ -137,6 +137,15 @@ function playerFor(t: Theme, style: Theme['style']): Theme['player'] {
   return p;
 }
 
+// The Blocks theme brings its own player (the block-world fireplace room), the way Cartoon does
+function playerForPreset(t: Theme, preset: Theme['preset']): Theme['player'] {
+  const p = t.player;
+  if (preset === t.preset || t.style === 'cartoon' || t.style === 'minimal') return p;
+  if (preset === 'blocks') return { ...p, before: p.look === 'fireplace' ? p.before ?? 'classic' : p.look ?? 'classic', look: 'fireplace' };
+  if (t.preset === 'blocks' && p.look === 'fireplace') return { ...p, look: p.before && p.before !== 'fireplace' ? p.before : 'classic' };
+  return p;
+}
+
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -294,6 +303,7 @@ interface ThemeContextValue {
   setMeteorLevel: (level: number) => void;
   setSmokeTone: (tone: SmokeTone) => void;
   setSmokeSpeed: (speed: number) => void;
+  setBlocksSunset: (on: boolean) => void;
   setAccent: (id: AccentId) => void;
 }
 
@@ -442,7 +452,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       // Chọn một bộ màu cụ thể thì thôi theo hệ thống; chọn "Theo hệ thống" thì followSystem = true
       setPreset: (preset, followSystem = false) => {
         appLog('ui', `đổi theme → ${preset}${followSystem ? ' (theo hệ thống)' : ''}`);
-        setThemeState((t) => derive({ ...t, preset, followSystem }));
+        setThemeState((t) => derive({ ...t, preset, followSystem, player: playerForPreset(t, preset) }));
       },
       setBackground: (patch) => setThemeState((t) => derive({ ...t, background: { ...t.background, ...patch } })),
       setGlassBlur: (blur) => setThemeState((t) => ({ ...t, glass: { ...t.glass, blur: Math.max(0, Math.min(100, blur)) } })),
@@ -483,6 +493,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       // derive(): đổi dải màu thì bảng màu giao diện (nền, màu nhấn, kính) cũng đổi theo
       setSmokeTone: (smokeTone) => setThemeState((t) => derive({ ...t, effects: { ...t.effects, smokeTone } })),
       setAccent: (id) => setThemeState((t) => derive({ ...t, accent: id })),
+      setBlocksSunset: (on) => setThemeState((t) => ({ ...t, effects: { ...t.effects, blocksSunset: on } })),
       setSmokeSpeed: (speed) => setThemeState((t) => ({ ...t, effects: { ...t.effects, smokeSpeed: Math.max(0.3, Math.min(2, Math.round(speed * 100) / 100)) } })),
     };
   }, [theme, landscape, coverTint]);

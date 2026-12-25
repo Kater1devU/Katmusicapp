@@ -1,5 +1,3 @@
-import RNMaskedView from '@react-native-masked-view/masked-view';
-import { LinearGradient } from 'expo-linear-gradient';
 import { installAppLog, log, setLogContext } from './src/data/applog';
 import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginMotion, endMotion, JankMonitor, setPerfInfo, useRenderProbe, heapMB } from './src/components/JankMonitor';
@@ -55,7 +53,7 @@ import { checkNetwork, getOffline } from './src/data/net';
 import { downloadedCount } from './src/data/downloads';
 import { fillKept } from './src/data/keptCollections';
 import { FadeLayer, SHEET_R, SheetShade, SLIDE, SwipeBack } from './src/nav/SwipeBack';
-import RAnimated, { cancelAnimation, Easing as REasing, FadeOut, makeMutable, withDelay, SharedValue, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import RAnimated, { cancelAnimation, Easing as REasing, FadeOut, makeMutable, SharedValue, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GlassInside, PageBornCtx } from './src/components/Glass';
 // one refraction canvas per tab / page (native only: the web build has no Skia lens)
 const GlassLayer: React.ComponentType<{ children: React.ReactNode; fade?: SharedValue<number>; shift?: SharedValue<number>; awake?: boolean }> =
@@ -71,6 +69,7 @@ import { AppBackground, PageBackdrop } from './src/components/AppBackground';
 import { AmbientEffect } from './src/components/AmbientLayer';
 import { musicSupported, ytmusic } from './src/music/lazy';
 import { ThemeTransition } from './src/theme/ThemeTransition';
+import { Intro } from './src/components/Intro';
 import { GlassWarningHost } from './src/components/GlassWarning';
 import { StatusVeil } from './src/components/TabHeader';
 import { AlexMessageHost } from './src/components/AlexMessage';
@@ -888,11 +887,6 @@ function dropSplash() {
   } catch {}
 }
 const BOOT_MAX_MS = 2500;
-const OPEN_MIN_MS = 750; // đủ cho vệt sáng quét hết; cộng 220ms tan dần là dưới 1 giây
-const LOGO = 200; // bằng imageWidth của expo-splash-screen trong app.json
-const BAND = 90; // bề rộng vệt sáng
-const SPLASH_LOGO = require('./assets/splash-icon.png');
-const BootMask = RNMaskedView as unknown as React.ComponentType<any>;
 function Boot({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(!musicSupported);
   useEffect(() => {
@@ -951,47 +945,19 @@ function Boot({ children }: { children: React.ReactNode }) {
       clearTimeout(cap);
     };
   }, [ready]);
-  // Màn mở app: chữ KAT tím, một vệt sáng quét ngang (như phản chiếu trên kính) rồi tan vào Home.
-  // Cùng ảnh, cùng cỡ, cùng nền với màn chờ của hệ thống nên không bị chớp khi chuyển.
-  const [shown, setShown] = useState(false); // ảnh đã hiện: lúc này mới bắt đầu tính giờ và quét
+  // Opening film (components/Intro.tsx): the launch screen is plain black, the film starts on black
   const [minOk, setMinOk] = useState(false);
-  const sweep = useSharedValue(0);
+  const [settled, setSettled] = useState(false); // the film is calm: now the app may be built under it
   useEffect(() => {
-    const safety = setTimeout(() => {
-      dropSplash(); // never keep the launch screen if the logo fails to load
-      setShown(true);
-    }, 1500);
+    const safety = setTimeout(dropSplash, 1500);
     return () => clearTimeout(safety);
   }, []);
-  useEffect(() => {
-    if (!shown) return;
-    sweep.value = withDelay(60, withTiming(1, { duration: 620, easing: REasing.inOut(REasing.cubic) }));
-    const id = setTimeout(() => setMinOk(true), OPEN_MIN_MS);
-    return () => clearTimeout(id);
-  }, [shown, sweep]);
-  const sweepStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -BAND + sweep.value * (LOGO + BAND) }, { skewX: '-18deg' }] }));
-  const night = useColorScheme() === 'dark';
   return (
     <>
-      {ready && children}
+      {ready && settled && children}
       {(!ready || !minOk) && (
-        <RAnimated.View exiting={FadeOut.duration(220)} style={[StyleSheet.absoluteFill, { zIndex: 2000, elevation: 2000, backgroundColor: night ? '#0B0B0F' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }]} accessibilityLabel="Kat">
-          <View style={{ width: LOGO, height: LOGO }}>
-            <Image
-              source={SPLASH_LOGO}
-              fadeDuration={0}
-              onLoadEnd={() => {
-                dropSplash();
-                setShown(true);
-              }}
-              style={{ width: LOGO, height: LOGO }}
-            />
-            <BootMask style={StyleSheet.absoluteFill} maskElement={<Image source={SPLASH_LOGO} fadeDuration={0} style={{ width: LOGO, height: LOGO }} />}>
-              <RAnimated.View style={[{ width: BAND, height: LOGO }, sweepStyle]}>
-                <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
-              </RAnimated.View>
-            </BootMask>
-          </View>
+        <RAnimated.View exiting={FadeOut.duration(450)} style={[StyleSheet.absoluteFill, { zIndex: 2000, elevation: 2000, backgroundColor: '#000000' }]} accessibilityLabel="Kat">
+          <Intro onStart={dropSplash} onSettled={() => setSettled(true)} onDone={() => setMinOk(true)} />
         </RAnimated.View>
       )}
     </>
