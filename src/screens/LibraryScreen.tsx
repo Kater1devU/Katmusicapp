@@ -1,4 +1,5 @@
 import { TOON_GAP, ToonFill, ToonTile } from '../components/kit/ToonTile';
+import { ART } from '../components/blockArt';
 import { onLibraryPlaylists } from '../nav/homeEvents';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GlassScroll } from '../components/glass/scrollContext';
@@ -110,12 +111,13 @@ function CoverBox({ item, size, radius }: { item: Entry; size: number; radius: n
       />
     );
   }
-  const liked = item.kind === 'liked';
-  const onPhone = item.kind === 'downloads';
-  const icon: keyof typeof Ionicons.glyphMap = liked ? 'heart' : onPhone ? 'arrow-down' : item.kind === 'album' ? 'disc' : item.kind === 'artist' ? 'person' : 'musical-notes';
+  if (item.kind === 'liked' || item.kind === 'downloads') {
+    return <Image source={ART[item.kind]} style={[{ width: size, height: size, borderRadius: r }, popThumb(r)]} />;
+  }
+  const icon: keyof typeof Ionicons.glyphMap = item.kind === 'album' ? 'disc' : item.kind === 'artist' ? 'person' : 'musical-notes';
   return (
-    <View style={[{ width: size, height: size, borderRadius: r, backgroundColor: liked || onPhone ? greyTile(liked ? '#5B3CC4' : DOWNLOADS_BG)[0] : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }, popThumb(r)]}>
-      <Ionicons name={icon} size={Math.max(16, size * 0.38)} color={liked || onPhone ? greyTile('', 'rgba(255,255,255,0.85)')[1] : theme.colors.textSecondary} />
+    <View style={[{ width: size, height: size, borderRadius: r, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' }, popThumb(r)]}>
+      <Ionicons name={icon} size={Math.max(16, size * 0.38)} color={theme.colors.textSecondary} />
     </View>
   );
 }
@@ -504,7 +506,7 @@ export function LibraryScreen() {
                 <CoverBox item={it} size={50} radius={TILE_R - 6} />
                 <View style={{ flex: 1, marginHorizontal: 10 }}>
                   <Text numberOfLines={1} style={[styles.tileName, { color: text }]}>{titleOf(it)}</Text>
-                  <Text numberOfLines={1} style={[styles.tileSub, { color: textSecondary }]}>{shortSubOf(it)}</Text>
+                  <Text numberOfLines={1} style={[styles.tileSub, styles.subShade, { color: textSecondary }]}>{shortSubOf(it)}</Text>
                 </View>
               </>
             )}
@@ -558,7 +560,7 @@ export function LibraryScreen() {
                   <Ionicons name="add" size={30} color={text} />
                 </View>
                 <Text numberOfLines={1} style={[styles.gridTitle, { color: text }]}>{t('lib.newPlaylist')}</Text>
-                <Text numberOfLines={1} style={[styles.gridSub, { color: textSecondary }]}>{t('lib.newPlaylistSub')}</Text>
+                <Text numberOfLines={1} style={[styles.gridSub, styles.subShade, { color: textSecondary }]}>{t('lib.newPlaylistSub')}</Text>
               </Tap>
             </View>
           );
@@ -571,7 +573,7 @@ export function LibraryScreen() {
               <View>
                 <CoverBox item={it} size={w} radius={16} />
                 <Text numberOfLines={1} style={[styles.gridTitle, { color: text, textAlign: align }]}>{titleOf(it)}</Text>
-                <Text numberOfLines={1} style={[styles.gridSub, { color: textSecondary, textAlign: align }]}>{shortSubOf(it)}</Text>
+                <Text numberOfLines={1} style={[styles.gridSub, styles.subShade, { color: textSecondary, textAlign: align }]}>{shortSubOf(it)}</Text>
               </View>
             )}
           </View>
@@ -759,9 +761,9 @@ export function LibraryScreen() {
               numbers used to lie bare on the picture) */}
           {skinMode.id === 'cartoon' ? <ToonFill radius={26} snow={1.2} /> : null}
           <View style={[{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: isMinimal() ? skinMode.look.tonal : profile.wallColor }, skinMode.id === 'cartoon' && { margin: 7, marginBottom: 0, height: COVER2_H - 7, borderRadius: 20, borderCurve: 'circular' }, popMode.on && { borderWidth: popMode.line, borderColor: popMode.ink, borderCurve: 'circular' }]}>
-            {hasCover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
-            {hasCover && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />}
-            <Text numberOfLines={1} style={[{ position: 'absolute', left: 24 + 96 + 12, right: 14, bottom: 12, color: hasCover || skinMode.id === 'cartoon' ? '#FFFFFF' : text, fontSize: 14, fontWeight: '600' }, heroShadow]}>
+            <Image source={hasCover ? { uri: profile.cover } : ART.banner} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />
+            <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
+            <Text numberOfLines={1} style={[{ position: 'absolute', left: 24 + 96 + 12, right: 14, bottom: 12, color: '#FFFFFF', fontSize: 14, fontWeight: '600' }, heroShadow]}>
               {t('profile.hoursMonthLine', { n: String(hoursMonth) })}
             </Text>
           </View>
@@ -963,6 +965,7 @@ export function LibraryScreen() {
 }
 
 const styles = StyleSheet.create({
+  subShade: { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 4 },
   flatField: { flex: 1, height: 42, borderRadius: 21, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   round2: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

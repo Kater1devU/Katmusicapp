@@ -13,7 +13,7 @@
 // The room is laid out on a 390 × 844 stage scaled to cover the screen. Upright only.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StatusBar, StyleSheet, View, Pressable } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { FadeOutUp, ZoomIn, Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Blur, BlurMask, Canvas, Circle, FilterMode, Group, Image as SkImage, MipmapMode, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -34,6 +34,8 @@ import { useT } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { ListeningShelf, Standby, useListenedHours } from './BlockDecor';
 import { useStandby } from './useStandby';
+import { ShareCard } from './ShareCard';
+import { toggleFocus, useFocus, WORK_MS } from '../player/focus';
 import { NoteBlocks, PetHearts, RoomWindow, SleepZ, useSleepBurn } from './BlockRoomExtras';
 import { FIRE_COLORS, fireLevel } from '../theme/effects/blocks';
 
@@ -313,6 +315,24 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const artist = idle ? t('np.idleArtist') : track.artist;
   const isLiked = liked.has(track.id);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const focus = useFocus();
+  // double tap on the cover: like the song (never unlikes), with a heart rising from it
+  const lastTap = useRef(0);
+  const [hearted, setHearted] = useState(0);
+  const coverTap = () => {
+    const now = Date.now();
+    if (now - lastTap.current < 320 && !idle) {
+      if (!isLiked) toggleLike(track.id);
+      setHearted(now);
+      lastTap.current = 0;
+    } else lastTap.current = now;
+  };
+  useEffect(() => {
+    if (!hearted) return;
+    const id = setTimeout(() => setHearted(0), 900);
+    return () => clearTimeout(id);
+  }, [hearted]);
   const lyr = useLyrics(track, stage.active, duration);
 
   // ---- the stage scaled to cover the screen
@@ -361,15 +381,16 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   // the block room: a tall fire while music plays, low flames over embers when it stops, burning down with the sleep timer
   const burn = useSleepBurn(blocks && stage.active);
   const heat = useSharedValue(isPlaying ? 1 : 0.2);
+  const focusFire = blocks && focus.phase === 'work' ? Math.round((0.25 + (0.75 * focus.left) / WORK_MS) * 20) / 20 : 1;
   useEffect(() => {
-    heat.value = withTiming(isPlaying ? Math.max(0.2, burn) : 0.2, { duration: 1400 });
-  }, [isPlaying, burn, heat]);
+    heat.value = withTiming(isPlaying ? Math.max(0.2, burn * focusFire) : 0.2, { duration: 1400 });
+  }, [isPlaying, burn, focusFire, heat]);
   const sleep = useSharedValue(0);
   useEffect(() => {
     sleep.value = withTiming(burn < 1 ? 1 : 0, { duration: 2500 });
   }, [burn, sleep]);
   const hours = useListenedHours(blocks && stage.active);
-  const standby = useStandby(blocks && stage.active && !queueOpen);
+  const standby = useStandby(blocks && stage.active && !queueOpen && !sharing);
   const dogAt = useSharedValue(-10);
   const catAt = useSharedValue(-10);
   const pet = (at: SharedValue<number>) => {
@@ -775,6 +796,12 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 7 * k, backgroundColor: 'rgba(30,12,44,0.38)' }} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FF9A50' }, coverGlow]} />
       </View>
+      <Pressable onPress={coverTap} accessibilityLabel={t('room.doubleLike')} style={at(COVER.x, COVER.y, COVER.s, COVER.s)} />
+      {hearted ? (
+        <Animated.View key={hearted} entering={ZoomIn.springify()} exiting={FadeOutUp.duration(400)} pointerEvents="none" style={[at(COVER.x, COVER.y, COVER.s, COVER.s), { alignItems: 'center', justifyContent: 'center' }]}>
+          <Ionicons name="heart" size={62 * k} color="#F0466E" />
+        </Animated.View>
+      ) : null}
       {hand26 && !titleFit ? carvedPlain(title, 70, TITLE_W, 21, 30) : null}
       {toon12 && !artistFit ? carvedPlain(artist, 131, 250, 12.5, 20) : null}
       {plainSmoke ? (
@@ -815,6 +842,15 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
           <Tap kind="button" radius={14} haptic="light" onPress={standby.enter} accessibilityLabel={t('room.standby')} style={[at(22, 100, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }]}>
             <Ionicons name="moon-outline" size={20 * k} color="#FFF1D8" />
           </Tap>
+          <Tap kind="button" radius={14} haptic="light" onPress={toggleFocus} accessibilityLabel={t('room.focus')} style={[at(22, 148, focus.phase === 'off' ? 40 : 88, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.35)', flexDirection: 'row', gap: 4 * k, alignItems: 'center', justifyContent: 'center' }]}>
+            <Ionicons name={focus.phase === 'break' ? 'cafe-outline' : 'hourglass-outline'} size={20 * k} color="#FFF1D8" />
+            {focus.phase === 'off' ? null : (
+              <Text allowFontScaling={false} style={{ color: '#FFF1D8', fontWeight: '800', fontSize: 13 * k }}>{`${Math.floor(focus.left / 60000)}:${`${Math.floor(focus.left / 1000) % 60}`.padStart(2, '0')}`}</Text>
+            )}
+          </Tap>
+          <Tap kind="button" radius={14} haptic="light" onPress={() => setSharing(true)} accessibilityLabel={t('share.go')} style={[at(328, 100, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }]}>
+            <Ionicons name="share-social-outline" size={20 * k} color="#FFF1D8" />
+          </Tap>
         </>
       ) : null}
       <Tap kind="button" radius={14} haptic="light" onPress={onClose} accessibilityLabel={t('common.close')} style={[at(22, 50, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }]}>
@@ -824,6 +860,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       </Animated.View>
       {standby.on ? <Standby title={track.title} artist={artist} onExit={standby.exit} hole={{ x: ox + FB.x0 * k, y: oy + FB.y0 * k, w: (FB.x1 - FB.x0) * k, h: (FB.y1 - FB.y0 + 6) * k }} /> : null}
       <Door door={door} swing={swing} W={W} H={H} />
+      {blocks ? <ShareCard visible={sharing} onClose={() => setSharing(false)} title={track.title} artist={artist} thumb={track.thumb} current={sung} lines={(lyr.lyrics?.lines ?? []).map((l) => l.text.trim()).filter(Boolean)} /> : null}
       <QueueSheet visible={queueOpen} onClose={() => setQueueOpen(false)} />
     </View>
   );

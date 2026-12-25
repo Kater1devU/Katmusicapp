@@ -10,9 +10,12 @@ const java = (pkg) => `package ${pkg};
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.widget.RemoteViews;
@@ -22,6 +25,18 @@ public class KatWidget extends AppWidgetProvider {
 
   @Override
   public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+    for (int id : ids) manager.updateAppWidget(id, views(context));
+  }
+
+  // redraw every placed widget, so the middle button matches what is playing
+  static void refresh(Context context) {
+    AppWidgetManager manager = AppWidgetManager.getInstance(context);
+    int[] ids = manager.getAppWidgetIds(new ComponentName(context, KatWidget.class));
+    for (int id : ids) manager.updateAppWidget(id, views(context));
+  }
+
+  private static RemoteViews views(Context context) {
+    AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
     RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.kat_widget);
     views.setOnClickPendingIntent(R.id.kat_prev, key(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
     views.setOnClickPendingIntent(R.id.kat_play, key(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
@@ -30,10 +45,11 @@ public class KatWidget extends AppWidgetProvider {
     if (open != null) {
       views.setOnClickPendingIntent(R.id.kat_name, PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
-    for (int id : ids) manager.updateAppWidget(id, views);
+    views.setImageViewResource(R.id.kat_play, audio.isMusicActive() ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
+    return views;
   }
 
-  private PendingIntent key(Context context, int code) {
+  private static PendingIntent key(Context context, int code) {
     Intent intent = new Intent(context, KatWidget.class).setAction(ACTION).putExtra("code", code);
     return PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
   }
@@ -46,10 +62,67 @@ public class KatWidget extends AppWidgetProvider {
       long now = SystemClock.uptimeMillis();
       audio.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0));
       audio.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0));
+      final Context app = context.getApplicationContext();
+      final PendingResult pending = goAsync();
+      new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+        @Override
+        public void run() {
+          refresh(app);
+          pending.finish();
+        }
+      }, 900);
       return;
     }
     super.onReceive(context, intent);
   }
+}
+`;
+
+// Starts with the app's process and watches playback, so the widget also follows pause/play done inside the app
+const watcher = (pkg) => `package ${pkg};
+
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.media.AudioManager;
+import android.media.AudioPlaybackConfiguration;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.List;
+
+public class KatWidgetWatcher extends ContentProvider {
+  @Override
+  public boolean onCreate() {
+    if (Build.VERSION.SDK_INT >= 26) {
+      final Context app = getContext().getApplicationContext();
+      final Handler main = new Handler(Looper.getMainLooper());
+      final Runnable redraw = new Runnable() {
+        @Override
+        public void run() {
+          KatWidget.refresh(app);
+        }
+      };
+      AudioManager audio = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+      audio.registerAudioPlaybackCallback(new AudioManager.AudioPlaybackCallback() {
+        @Override
+        public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
+          main.removeCallbacks(redraw);
+          main.postDelayed(redraw, 400);
+          main.postDelayed(redraw, 2000);
+        }
+      }, main);
+    }
+    return true;
+  }
+
+  @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) { return null; }
+  @Override public String getType(Uri u) { return null; }
+  @Override public Uri insert(Uri u, ContentValues v) { return null; }
+  @Override public int delete(Uri u, String s, String[] a) { return 0; }
+  @Override public int update(Uri u, ContentValues v, String s, String[] a) { return 0; }
 }
 `;
 
@@ -85,6 +158,7 @@ module.exports = (config) => {
         fs.writeFileSync(file, text);
       };
       write(path.join(main, 'java', ...pkg.split('.'), 'KatWidget.java'), java(pkg));
+      write(path.join(main, 'java', ...pkg.split('.'), 'KatWidgetWatcher.java'), watcher(pkg));
       for (const [name, text] of Object.entries(RES)) write(path.join(main, 'res', name), text);
       return cfg;
     },
@@ -97,6 +171,8 @@ module.exports = (config) => {
       'intent-filter': [{ action: [{ $: { 'android:name': 'android.appwidget.action.APPWIDGET_UPDATE' } }] }],
       'meta-data': [{ $: { 'android:name': 'android.appwidget.provider', 'android:resource': '@xml/kat_widget_info' } }],
     });
+    app.provider = (app.provider || []).filter((r) => r.$['android:name'] !== '.KatWidgetWatcher');
+    app.provider.push({ $: { 'android:name': '.KatWidgetWatcher', 'android:authorities': `${cfg.android.package}.katwidget`, 'android:exported': 'false' } });
     return cfg;
   });
 };

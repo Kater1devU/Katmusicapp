@@ -278,6 +278,9 @@ function PillButton({ label, onPress }: { label: string; onPress: () => void }) 
 }
 
 function RangeChips() {
+  return null; // only the weekly chart exists without a server
+}
+function OldRangeChips() {
   const { theme, setHome } = useTheme();
   const t = useT();
   const range = theme.home.trendingRange;

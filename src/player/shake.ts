@@ -28,27 +28,22 @@ export const useShake = () =>
     () => on
   );
 
-// two hard jolts within half a second, so that walking or putting the phone down does not count
-const JOLT = 2.2; // in g
+// one firm jolt; the pause afterwards stops the swing back from skipping a second song
+const JOLT = 2; // in g
 export function useShakeToSkip(playing: boolean, next: () => void) {
   const enabled = useShake();
   useEffect(() => {
     if (!enabled || !playing) return;
     const { Accelerometer } = require('expo-sensors') as typeof import('expo-sensors');
-    let first = 0;
     let done = 0;
-    Accelerometer.setUpdateInterval(80);
+    Accelerometer.setUpdateInterval(50);
     const sub = Accelerometer.addListener(({ x, y, z }) => {
-      if (AppState.currentState !== 'active' || Math.hypot(x, y, z) < JOLT) return;
+      if (Math.hypot(x, y, z) < JOLT || AppState.currentState !== 'active') return;
       const now = Date.now();
       if (now - done < 1500) return;
-      if (now - first > 500) first = now;
-      else if (now - first > 120) {
-        done = now;
-        first = 0;
-        hapticSnap();
-        next();
-      }
+      done = now;
+      hapticSnap();
+      next();
     });
     return () => sub.remove();
   }, [enabled, playing, next]);

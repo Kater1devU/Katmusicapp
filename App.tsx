@@ -22,6 +22,7 @@ import { landDockStrip } from './src/components/layout';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { PlayerProvider, usePlayerPick } from './src/player/PlayerProvider';
 import { useShakeToSkip } from './src/player/shake';
+import { Shortcuts } from './src/player/shortcuts';
 import { FloatingDock, useContentInsets } from './src/components/FloatingDock';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -983,6 +984,7 @@ export default function App() {
         <ThemeProvider>
           <PlayerProvider>
             <ShakeToSkip />
+            <Shortcuts />
             <NavProvider>
               {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
               <Boot>

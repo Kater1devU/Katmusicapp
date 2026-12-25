@@ -1,4 +1,5 @@
 import { skinMode, isMinimal, greyTile } from '../theme/skin';
+import { ART } from '../components/blockArt';
 import { TOON_GAP, ToonTile } from '../components/kit/ToonTile';
 import { useRenderProbe } from '../components/JankMonitor';
 import { registerBenchScroll } from '../debug/bench';
@@ -240,7 +241,7 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
           {cover}
           <View style={{ flex: 1, marginHorizontal: 10 }}>
             <Text numberOfLines={1} style={[styles.chipName, { color: theme.colors.text }]}>{title}</Text>
-            {!!sub && <Text numberOfLines={1} style={[styles.chipSub, { color: theme.colors.textSecondary }]}>{sub}</Text>}
+            {!!sub && <Text numberOfLines={1} style={[styles.chipSub, { color: theme.colors.text, opacity: 0.85 }, theme.colors.glassTint === 'dark' && { textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 }]}>{sub}</Text>}
           </View>
         </>
       )}
@@ -252,13 +253,25 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
     </View>
   );
   const cover = (e: PlEntry) =>
-    e.thumb ? <SmartImage url={e.thumb} size={150} style={[styles.chipCover, popThumb(CHIP_R - 6), chipPic]} /> : e.iconBg ? iconCover(e.icon, ...greyTile(e.iconBg)) : iconCover(e.icon, theme.colors.skeleton, theme.colors.textSecondary);
+    e.key === 'liked' ? <Image source={ART.liked} style={[styles.chipCover, popThumb(CHIP_R - 6), chipPic]} />
+    : e.thumb ? <SmartImage url={e.thumb} size={150} style={[styles.chipCover, popThumb(CHIP_R - 6), chipPic]} /> : e.iconBg ? iconCover(e.icon, ...greyTile(e.iconBg)) : iconCover(e.icon, theme.colors.skeleton, theme.colors.textSecondary);
+  // "All playlists": four of your covers in a small grid, the ones that are not on the page first
+  const mosaic = () => {
+    const pics = [...all.slice(5), ...all.slice(1, 5)].map((e) => e.thumb).filter((x): x is string => !!x).slice(0, 4);
+    if (pics.length < 4) return iconCover('albums', theme.colors.accent, theme.colors.onAccent);
+    return (
+      <View style={[styles.chipCover, { flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden' }, popThumb(CHIP_R - 6), chipPic]}>
+        {pics.map((u, i) => (
+          <SmartImage key={i} url={u} size={90} style={{ width: '50%', height: '50%' }} />
+        ))}
+      </View>
+    );
+  };
   // Portrait (Home redesign 07/12): 2 columns × 3 rows. Liked Songs is a box too. More than 5 → the 6th box is "···"
   // (goes to Library, its playlists; the deck it used to open is gone, Tyson 23/12); otherwise the 6th box makes a new playlist
   // Landscape keeps the older two-column list of up to 8
   const many = row && all.length > 5;
   const shown = row ? all.slice(0, 5) : all.slice(0, 8);
-  const plainBg = popMode.on ? '#FFFFFF' : bare ? skinMode.look.tonal : theme.colors.surface;
   // Sideways (Home C, 10/12): the left column lists every playlist as a glass card the column's width (the same card
   // as upright, one per row), then "Create playlist"
   if (side) {
@@ -274,7 +287,7 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
       <View style={[styles.grid, toon && { rowGap: TOON_GAP, marginTop: 6 }]}>
         {shown.map((e) => tile(e.key, e.title, row ? e.sub : undefined, e.open, cover(e), false, e.thumb))}
         {many
-          ? tile('more', t('home.allPlaylists'), t('home.morePlaylists', { n: all.length - 5 }), openLibraryPlaylists, iconCover('ellipsis-horizontal', plainBg, theme.colors.text))
+          ? tile('more', t('home.allPlaylists'), t('home.morePlaylists', { n: all.length - 5 }), openLibraryPlaylists, mosaic())
           : (!row || all.length < 9) && tile('new', t('home.createPlaylist'), row ? t('home.newPlaylistSub') : undefined, create, iconCover('add', theme.colors.accent, theme.colors.onAccent))}
       </View>
     </>
@@ -389,12 +402,14 @@ function Recent({ list }: { list?: boolean }) {
             {(p) => (
             <>
             {popMode.on && <GlassFill radius={16} solid={0.5} slab press={p} />}
-            {r.kind !== 'liked' && r.thumb ? (
+            {r.kind === 'liked' ? (
+              <Image source={ART.liked} style={[styles.bigCover, popThumb(10)]} />
+            ) : r.thumb ? (
               // Ảnh nét theo cỡ ô to (ảnh nhỏ của hàng trượt ngang phóng lên bị mờ)
               <SmartImage url={r.thumb} size={600} style={[styles.bigCover, popThumb(10), r.kind === 'artist' && { borderRadius: 999 }]} />
             ) : (
-              <View style={[styles.bigCover, { backgroundColor: r.kind === 'liked' ? greyTile('#5B3CC4')[0] : theme.colors.skeleton, alignItems: 'center', justifyContent: 'center' }, popThumb(10)]}>
-                <Ionicons name={r.kind === 'liked' ? 'heart' : 'musical-notes'} size={44} color={r.kind === 'liked' ? greyTile('')[1] : theme.colors.textSecondary} />
+              <View style={[styles.bigCover, { backgroundColor: theme.colors.skeleton, alignItems: 'center', justifyContent: 'center' }, popThumb(10)]}>
+                <Ionicons name="musical-notes" size={44} color={theme.colors.textSecondary} />
               </View>
             )}
             <Text numberOfLines={1} style={{ color: theme.colors.text, fontSize: 15, fontWeight: '700', marginTop: 8 }}>{r.kind === 'liked' ? t('home.liked') : r.title}</Text>

@@ -5,6 +5,7 @@ import { skinMode, mono } from '../theme/skin';
 // player are hidden while this page is on top (App.tsx).
 // Not here yet: the Workshop (shared banners / avatars) and ready-made colour banners — both need new data on the server.
 // Look (unslop pass): one accent for "selected", hairlines, weights up to 700, spacing on the 4 pt grid.
+import { ART } from '../components/blockArt';
 import { FrostFill } from '../components/kit/FrostFill';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -106,7 +107,7 @@ export function EditProfileScreen() {
             and the pictures are changed right on it; the two picture rows that used to sit below are gone */}
         <View style={{ marginTop: 12 }}>
           <Tap kind="card" radius={28} onPress={() => setMenu('cover')} accessibilityLabel={t('profile.addCover')} style={[{ height: COVER2_H, borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: mono(profile.wallColor) }, popMode.on && { borderWidth: popMode.line, borderColor: popMode.ink, borderCurve: 'circular' }]}>
-            {!!profile.cover && <Image source={{ uri: profile.cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
+            <Image source={profile.cover ? { uri: profile.cover } : ART.banner} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />
           </Tap>
           <View pointerEvents="none" style={[styles.cam, { right: 12, top: 12, width: 40, height: 40, borderRadius: 20 }]}>
             <GlassFill radius={20} solid={0.5} slab />

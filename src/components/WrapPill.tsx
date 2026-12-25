@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from './T';
 import { runLoop, useStill } from '../nav/motion';
 import { hapticSnap } from './haptics';
+import { useT } from '../i18n';
 import { useDbVersion, wrapReady } from '../data/db';
 import { openWrap, wrapYear, FOIL } from '../screens/WrapScreen';
 import { skinMode } from '../theme/skin';
@@ -53,6 +54,7 @@ export function WrapPill({ compact }: { compact?: boolean }) {
   const reduced = useReducedMotion();
   const [w, setW] = useState(0);
   const still = useStill();
+  const t = useT();
   const foil = useSharedValue(0);
   const glint = useSharedValue(0);
   const press = useSharedValue(0);
@@ -140,7 +142,7 @@ export function WrapPill({ compact }: { compact?: boolean }) {
         </Text>
         {compact ? null : (
           <Text numberOfLines={1} style={[styles.sub, { color: ink }]}>
-            your year is ready
+            {t('wrap.ready')}
           </Text>
         )}
         <Ionicons name="chevron-forward" size={18} color={ink} />
