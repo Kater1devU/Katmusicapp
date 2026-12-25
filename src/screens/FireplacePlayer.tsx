@@ -12,7 +12,7 @@
 // Opening it from the mini player, a wooden door fills the screen and swings open into the room (Door below).
 // The room is laid out on a 390 × 844 stage scaled to cover the screen. Upright only.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, StatusBar, StyleSheet, View } from 'react-native';
+import { Image, StatusBar, StyleSheet, View, Pressable } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Blur, BlurMask, Canvas, Circle, FilterMode, Group, Image as SkImage, MipmapMode, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
@@ -32,6 +32,9 @@ import { playClock, usePlayerPick } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
 import { useT } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
+import { ListeningShelf, Standby, useListenedHours } from './BlockDecor';
+import { useStandby } from './useStandby';
+import { NoteBlocks, PetHearts, RoomWindow, SleepZ, useSleepBurn } from './BlockRoomExtras';
 import { FIRE_COLORS, fireLevel } from '../theme/effects/blocks';
 
 const ROOM = require('../../assets/cartoon/fp-room.jpg');
@@ -65,20 +68,38 @@ const PARTS = [
   { id: 2, src: require('../../assets/blocks/fp-part2.webp'), x: 22.67, y: 565.67, w: 29.00, h: 35.00, px: 35.6, py: 594.1 },
   { id: 1, src: require('../../assets/blocks/fp-part1.webp'), x: 26.33, y: 680.67, w: 55.67, h: 66.67, px: 54.5, py: 734.0 },
 ];
-function RoomPart({ part, time }: { part: (typeof PARTS)[number]; time: SharedValue<number> }) {
+function RoomPart({ part, time, dogAt, catAt, sleep }: { part: (typeof PARTS)[number]; time: SharedValue<number>; dogAt: SharedValue<number>; catAt: SharedValue<number>; sleep: SharedValue<number> }) {
   const img = useImage(part.src);
   const id = part.id;
   const tf = useDerivedValue(() => {
     const t = time.value;
     const now = (every: number, long: number) => (t % every < long ? Math.sin((Math.PI * (t % every)) / long) : 0);
     let deg = 0, dy = 0, sy = 1;
+    // petted a moment ago: the dog wags hard and cocks its head, the cat rises and flicks its tail
+    const dog = t - dogAt.value < 2.4 ? 1 : 0;
+    const cat = t - catAt.value < 2.4 ? Math.sin((Math.PI * (t - catAt.value)) / 2.4) : 0;
     if (id === 1) {
       deg = 4 * Math.sin(Math.PI * 1.6 * t);
       dy = 1.4 * Math.abs(Math.sin(Math.PI * 1.6 * t));
-    } else if (id === 2) deg = 9 * now(6, 1.8);
-    else if (id === 3) deg = 18 * Math.sin(2 * Math.PI * 2.4 * t);
-    else if (id === 4) sy = 1 + 0.035 * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 3.2));
-    else deg = -22 * now(4, 1.2);
+    } else if (id === 2) deg = dog ? -12 + 4 * Math.sin(t * 9) : 9 * now(6, 1.8);
+    else if (id === 3) deg = dog ? 34 * Math.sin(2 * Math.PI * 5 * t) : 18 * Math.sin(2 * Math.PI * 2.4 * t);
+    else if (id === 4) {
+      sy = 1 + 0.035 * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 3.2)) + 0.1 * cat;
+      dy = -3 * cat;
+    } else {
+      deg = cat ? -26 * Math.sin(2 * Math.PI * 2 * t) : -22 * now(4, 1.2);
+      dy = -3 * cat;
+    }
+    // the sleep timer is running out: the listener nods off, the dog drops its head, tails go still
+    const z = sleep.value;
+    if (z > 0) {
+      const breath = Math.sin(t * 1.5);
+      if (id === 1) {
+        deg = deg * (1 - z) + (15 + 1.5 * breath) * z;
+        dy = dy * (1 - z) + (3 + breath) * z;
+      } else if (id === 2 && !dog) deg = deg * (1 - z) + 17 * z;
+      else if ((id === 3 && !dog) || (id === 5 && !cat)) deg *= 1 - z;
+    }
     return [{ translateY: dy }, { rotate: (deg * Math.PI) / 180 }, { scaleY: sy }];
   });
   if (!img) return null;
@@ -337,6 +358,24 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
     }
     return b.build();
   });
+  // the block room: a tall fire while music plays, low flames over embers when it stops, burning down with the sleep timer
+  const burn = useSleepBurn(blocks && stage.active);
+  const heat = useSharedValue(isPlaying ? 1 : 0.2);
+  useEffect(() => {
+    heat.value = withTiming(isPlaying ? Math.max(0.2, burn) : 0.2, { duration: 1400 });
+  }, [isPlaying, burn, heat]);
+  const sleep = useSharedValue(0);
+  useEffect(() => {
+    sleep.value = withTiming(burn < 1 ? 1 : 0, { duration: 2500 });
+  }, [burn, sleep]);
+  const hours = useListenedHours(blocks && stage.active);
+  const standby = useStandby(blocks && stage.active && !queueOpen);
+  const dogAt = useSharedValue(-10);
+  const catAt = useSharedValue(-10);
+  const pet = (at: SharedValue<number>) => {
+    hapticTick();
+    at.value = time.value;
+  };
   // the block room's fire: a grid of 6-point pixels, stepped 15 times a second
   const fireStep = useDerivedValue(() => Math.floor(time.value * 15));
   const pixels = useDerivedValue(() => {
@@ -345,9 +384,10 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       const P = 6, cols = 32, rows = 20;
       const left = (FB.x0 + FB.x1) / 2 - (cols * P) / 2;
       const t = fireStep.value / 15;
+      const tall = rows * (0.08 + 0.92 * heat.value);
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          const v = fireLevel(c, r, cols, rows, t);
+          const v = fireLevel(c, r, cols, tall, t);
           // each colour covers its own cells and all the hotter ones under it
           for (let l = 0; l < v; l++) layers[l].addRect(Skia.XYWHRect(left + c * P, FB.fire + 6 - (r + 1) * P, P + 0.3, P + 0.3));
         }
@@ -359,7 +399,13 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const p1 = useDerivedValue(() => pixels.value[1]);
   const p2 = useDerivedValue(() => pixels.value[2]);
   const p3 = useDerivedValue(() => pixels.value[3]);
-  const glowOp = useDerivedValue(() => 0.85 + 0.15 * Math.sin(time.value * 6.1) + 0.06 * Math.sin(time.value * 13.7));
+  // embers: blocks on the hearth floor that breathe slowly, seen when the flames are low
+  const embers = useDerivedValue(() => {
+    const b = Skia.PathBuilder.Make();
+    if (blocks) for (let i = 0; i < 18; i++) if (Math.sin(time.value * 1.7 + i * 2.3) > -0.4) b.addRect(Skia.XYWHRect(132 + ((i * 41) % 126), 547 + ((i * 13) % 4) * 4, 5, 5));
+    return b.build();
+  });
+  const glowOp = useDerivedValue(() => (0.85 + 0.15 * Math.sin(time.value * 6.1) + 0.06 * Math.sin(time.value * 13.7)) * (blocks ? 0.4 + 0.6 * heat.value : 1));
   const coverGlow = useAnimatedStyle(() => ({ opacity: 0.08 + 0.05 * Math.sin(time.value * 6.1) }));
 
   // ---- fonts: the hand face for the title and the smoke lyrics, Nunito Black for the artist. Neither has Chinese,
@@ -577,7 +623,14 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   });
   const roomStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1.12 - 0.12 * swing.value }] }));
 
-  const carved = (s: string, font: SkFontT, wide: boolean) => (
+  const carved = (s: string, font: SkFontT, wide: boolean) => blocks ? (
+    // the block room's beams are dark: light letters with a dark edge instead of a carving
+    <>
+      <SkText x={0} y={wide ? 1.6 : 1.2} text={s} font={font} color="#000000" opacity={0.6} />
+      <SkText x={0} y={0} text={s} font={font} color="#1A0C06" style="stroke" strokeWidth={wide ? 3.2 : 2.4} strokeJoin="round" />
+      <SkText x={0} y={0} text={s} font={font} color={wide ? '#FFF1D8' : '#FFD9A8'} />
+    </>
+  ) : (
     <>
       {/* carved: the lit lip under the groove, the groove wall, then its floor */}
       <SkText x={0} y={wide ? 1.3 : 0.9} text={s} font={font} color="#C47A78" opacity={0.75} />
@@ -589,14 +642,14 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   // the same carving written by the phone's own font (Chinese, Japanese, Korean titles)
   const carvedPlain = (s: string, y: number, w: number, size: number, h: number) => (
     <View pointerEvents="none" style={at(SW / 2 - w / 2, y, w, h)}>
-      {([[1.3, '#C47A78'], [0, '#1C050C'], [-1, '#3D1322']] as const).map(([dy, c]) => (
+      {(blocks ? ([[1.6, '#1A0C06'], [0, '#FFF1D8']] as const) : ([[1.3, '#C47A78'], [0, '#1C050C'], [-1, '#3D1322']] as const)).map(([dy, c]) => (
         <Text key={c} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ position: 'absolute', left: 0, right: 0, top: dy * k, textAlign: 'center', fontFamily: undefined, fontWeight: '900', fontSize: size * k, lineHeight: h * k, color: c }}>{s}</Text>
       ))}
     </View>
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#2A1420', overflow: 'hidden' }}>
+    <View onTouchStart={standby.touch} style={{ flex: 1, backgroundColor: '#2A1420', overflow: 'hidden' }}>
       {/* only while open: the player stays mounted when closed, and white clock digits vanished on the pale Home */}
       {stage.active ? <StatusBar barStyle="light-content" /> : null}
       <Animated.View style={[StyleSheet.absoluteFill, roomStyle]}>
@@ -607,6 +660,8 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <Group transform={stageTf}>
           {room ? <SkImage image={room} x={0} y={0} width={SW} height={SH} fit="fill" /> : null}
+          {blocks ? <RoomWindow time={time} active={stage.active} /> : null}
+          {blocks ? <ListeningShelf hours={hours} /> : null}
           {hand26 && titleFit ? <Group transform={[{ translateX: titleFit.x }, { translateY: 94 }, { scale: titleFit.k }]}>{carved(titleFit.s, hand26, true)}</Group> : null}
           {toon12 && artistFit ? <Group transform={[{ translateX: artistFit.x }, { translateY: 145.6 }, { scale: artistFit.k }]}>{carved(artistFit.s, toon12, false)}</Group> : null}
           {/* the fire, between the back bricks and the logs */}
@@ -632,6 +687,7 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
             </Group>
           ) : null}
           {logs ? <SkImage image={logs} x={LOGS_AT.x} y={LOGS_AT.y} width={LOGS_AT.w} height={LOGS_AT.h} fit="fill" /> : null}
+          {blocks ? <Path path={embers} color="#FF6A1A" opacity={0.85} /> : null}
           <Group clip={fireClip}>
             <Path path={sparks} color="#FFE08A" />
           </Group>
@@ -670,7 +726,15 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
               <RadialGradient c={vec(195, 528.8)} r={380} colors={['rgba(255,179,92,0.4)', 'rgba(255,138,61,0.1)', 'rgba(255,138,61,0)']} positions={[0, 0.5, 1]} />
             </Circle>
           </Group>
-          {blocks ? PARTS.map((part) => <RoomPart key={part.id} part={part} time={time} />) : null}
+          {blocks ? PARTS.map((part) => <RoomPart key={part.id} part={part} time={time} dogAt={dogAt} catAt={catAt} sleep={sleep} />) : null}
+          {blocks ? (
+            <>
+              <NoteBlocks time={time} playing={isPlaying && burn > 0} />
+              <SleepZ x={62} y={672} sleep={sleep} time={time} />
+              <PetHearts x={36} y={562} at={dogAt} time={time} />
+              <PetHearts x={360} y={600} at={catAt} time={time} />
+            </>
+          ) : null}
           {CANDLES.map((c) => (
             blocks ? <TorchFlame key={c[0]} of={c} time={time} /> : <CandleFlame key={c[0]} of={c} time={time} />
           ))}
@@ -744,11 +808,21 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       <GestureDetector gesture={seekGesture}>
         <View collapsable={false} accessible accessibilityRole="adjustable" accessibilityLabel={`${clock(scrub ?? pos.t)} / ${clock(pos.d)}`} style={at(56, 562, 278, 44)} />
       </GestureDetector>
+      {blocks ? (
+        <>
+          <Pressable onPress={() => pet(dogAt)} accessibilityRole="button" accessibilityLabel={t('room.dog')} style={at(4, 562, 50, 76)} />
+          <Pressable onPress={() => pet(catAt)} accessibilityRole="button" accessibilityLabel={t('room.cat')} style={at(337, 604, 52, 50)} />
+          <Tap kind="button" radius={14} haptic="light" onPress={standby.enter} accessibilityLabel={t('room.standby')} style={[at(22, 100, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }]}>
+            <Ionicons name="moon-outline" size={20 * k} color="#FFF1D8" />
+          </Tap>
+        </>
+      ) : null}
       <Tap kind="button" radius={14} haptic="light" onPress={onClose} accessibilityLabel={t('common.close')} style={[at(22, 50, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }]}>
         <Ionicons name="chevron-down" size={22 * k} color="#FFFFFF" />
       </Tap>
       <PlayerDots track={track} glyph={21 * k} style={[at(328, 50, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)' }]} />
       </Animated.View>
+      {standby.on ? <Standby title={track.title} artist={artist} onExit={standby.exit} hole={{ x: ox + FB.x0 * k, y: oy + FB.y0 * k, w: (FB.x1 - FB.x0) * k, h: (FB.y1 - FB.y0 + 6) * k }} /> : null}
       <Door door={door} swing={swing} W={W} H={H} />
       <QueueSheet visible={queueOpen} onClose={() => setQueueOpen(false)} />
     </View>
@@ -820,7 +894,9 @@ function Door({ door, swing, W, H }: { door: SharedValue<number>; swing: SharedV
     return b.build();
   });
   const flakeOp = useDerivedValue(() => interpolate(door.value, [0.3, 0.7, 1], [0.9, 0.9, 0], 'clamp'));
-  const hide = useAnimatedStyle(() => ({ display: door.value >= 1 ? 'none' : 'flex' }));
+  // also gone while the player is closed: a shut door kept under an opacity of 0 showed through on Android when the
+  // theme was changed (a Skia canvas does not always take its parent's opacity)
+  const hide = useAnimatedStyle(() => ({ display: door.value >= 1 || playerProgress.value < 0.003 ? 'none' : 'flex' }));
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, hide]}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#0B0610' }, dim]} />

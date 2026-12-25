@@ -1,5 +1,5 @@
 // Sleep timer (feedback from Danvez, 05/12): stop the music after N minutes, or when the current song ends.
-//  - 'at': the last 30 s fade out, then playback pauses and the volume comes back for next time.
+//  - 'at': the last 60 s fade out, then playback pauses and the volume comes back for next time.
 //  - 'endOfTrack': pauses as the current song ends (crossfade is skipped so the next song never starts).
 // Driven by the player's own status updates (every 0.5 s while playing, also in the background), so it does not depend
 // on JS timers that the OS may throttle. Nothing to do while paused: a timer that ran out while paused is just cleared.
@@ -8,7 +8,7 @@ import { audio } from '../music/lazy';
 
 export type SleepTimer = { kind: 'off' } | { kind: 'at'; endsAt: number; minutes: number } | { kind: 'endOfTrack' };
 
-const FADE_MS = 30_000;
+const FADE_MS = 60_000;
 let lastPlaying = false; // playing state at the previous status update
 let state: SleepTimer = { kind: 'off' };
 const subs = new Set<() => void>();

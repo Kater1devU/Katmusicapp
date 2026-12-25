@@ -19,7 +19,9 @@ import { useT } from '../i18n';
 import type { Theme } from '../theme/types';
 
 type Style = Theme['style'];
-const SHELF: { id: Style; name: string; light: number; dark: number }[] = [
+// 'blocks' is not a style of its own: it is Glass with the Blocks colours, given a card so it can be found
+const SHELF: { id: Style | 'blocks'; name: string; light: number; dark: number }[] = [
+  { id: 'blocks', name: '', light: require('../../assets/themes/blocks-light.webp'), dark: require('../../assets/themes/blocks-dark.webp') },
   { id: 'haze', name: '', light: require('../../assets/themes/haze-light.webp'), dark: require('../../assets/themes/haze-dark.webp') }, // '' = a name in the app's language
   { id: 'minimal', name: '', light: require('../../assets/themes/minimal-light.webp'), dark: require('../../assets/themes/minimal-dark.webp') },
   { id: 'cartoon', name: 'Cartoon', light: require('../../assets/themes/cartoon-light.webp'), dark: require('../../assets/themes/cartoon-dark.webp') },
@@ -51,13 +53,14 @@ const Card = React.memo(function Card({ i, x, step, w, src, on, ring, line, labe
 
 // room = the height between the page header and the dock: the large pictures shrink so that the small ones stay in view
 export function ThemeShelf({ bleed, room, dark, children }: { bleed: number; room: number; dark: boolean; children: React.ReactNode }) {
-  const { theme, setStyle } = useTheme();
+  const { theme, setStyle, setBlocksTheme, setPreset } = useTheme();
   const t = useT();
   const { width, height } = useScreenSize();
   const reduced = useReducedMotion();
   const pop = theme.style === 'pop';
   const { text, textSecondary, border, bg } = theme.colors;
-  const now = Math.max(0, SHELF.findIndex((s) => s.id === theme.style));
+  const current = theme.style === 'glass' && theme.preset === 'blocks' ? 'blocks' : theme.style;
+  const now = Math.max(0, SHELF.findIndex((s) => s.id === current));
   const [mid, setMid] = useState(now); // the style being looked at
   const view = Math.min(width, 520); // the page's own width
   const w = height > width ? Math.round(Math.min(180, Math.max(112, (room - 192) / RATIO))) : 130;
@@ -110,7 +113,17 @@ export function ThemeShelf({ bleed, room, dark, children }: { bleed: number; roo
   }, [step, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const start = useMemo(() => ({ x: now * step, y: 0 }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const nameOf = (i: number) => SHELF[i].name || t(SHELF[i].id === 'minimal' ? 'settings.playerMinimal' : 'studio.kind.default');
+  const nameOf = (i: number) => SHELF[i].name || t(SHELF[i].id === 'blocks' ? 'preset.blocks' : SHELF[i].id === 'minimal' ? 'settings.playerMinimal' : 'studio.kind.default');
+  const use = (id: Style | 'blocks') => {
+    if (id === 'blocks') return beforeGlass(setBlocksTheme);
+    // Glass picked while on Blocks: back to plain Glass colours
+    const leave = theme.preset === 'blocks' && id === 'glass';
+    const go = () => {
+      setStyle(id);
+      if (leave) setPreset('dark');
+    };
+    return id === 'glass' && theme.style !== 'glass' ? beforeGlass(go) : go();
+  };
   const inUse = mid === now;
   const paper = isLightBg(bg) ? '#FFFFFF' : '#111111';
   const btn = { height: 44, borderRadius: pop ? 12 : 22, borderCurve: 'continuous' as const, alignItems: 'center' as const, justifyContent: 'center' as const };
@@ -148,7 +161,7 @@ export function ThemeShelf({ bleed, room, dark, children }: { bleed: number; roo
           radius={btn.borderRadius}
           haptic="light"
           disabled={inUse}
-          onPress={() => (SHELF[mid].id === 'glass' ? beforeGlass(() => setStyle('glass')) : setStyle(SHELF[mid].id))}
+          onPress={() => use(SHELF[mid].id)}
           accessibilityState={{ selected: inUse, disabled: inUse }}
           style={[btn, { minWidth: 112, maxWidth: 160, paddingHorizontal: 16 }, inUse ? { borderWidth: 1.5, borderColor: textSecondary } : { backgroundColor: text }]}
         >

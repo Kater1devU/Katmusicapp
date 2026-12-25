@@ -128,7 +128,10 @@ const isLook = (v: unknown): v is PlayerLook => LOOKS.includes(v as PlayerLook);
 // back the player used before it; it used to leave the fireplace on in every style (log 23/12 04:01). A player picked by
 // hand while Cartoon is on stays.
 function playerFor(t: Theme, style: Theme['style']): Theme['player'] {
-  const p = t.player;
+  let p = t.player;
+  const room = t.preset === 'blocks' && p.look === 'fireplace';
+  if (t.style === 'glass' && style !== 'glass' && room) p = { ...p, look: p.before && p.before !== 'fireplace' ? p.before : 'classic' };
+  if (t.style !== 'glass' && style === 'glass' && t.preset === 'blocks' && p.look !== 'fireplace') return { ...p, before: p.look ?? 'classic', look: 'fireplace' };
   if (style === 'cartoon' && t.style !== 'cartoon') return { ...p, before: p.look === 'minimal' && t.style === 'minimal' ? p.before ?? 'frame' : p.look ?? 'classic', look: 'fireplace' };
   // Minimal comes with its own player the same way
   const back = (p.look === 'fireplace' && t.style === 'cartoon') || (p.look === 'minimal' && t.style === 'minimal') ? (p.before && p.before !== p.look ? p.before : 'frame') : p.look;
@@ -294,6 +297,7 @@ interface ThemeContextValue {
   setButtonShape: (s: 'square' | 'round') => void;
   setGlassNeon: (c: string) => void; // màu đèn neon ('' = màu nhấn theme)
   setStyle: (s: Theme['style']) => void; // Glass or Pop
+  setBlocksTheme: () => void; // the Blocks card on the shelf: Glass + Blocks colours + the block room
   setPop: (patch: Partial<PopSettings>) => void; // Pop theme / look options
   setDotDark: (dark: boolean) => void; // Dot: light or dark
   setMinimalDark: (dark: boolean) => void;
@@ -486,6 +490,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setStyle: (style) => {
         appLog('ui', `style → ${style}`);
         setThemeState((t) => derive({ ...t, style, player: playerFor(t, style) }));
+      },
+      setBlocksTheme: () => {
+        appLog('ui', 'style → blocks');
+        setThemeState((t) => {
+          const glass = { ...t, style: 'glass' as const, player: playerFor(t, 'glass') };
+          const p = glass.player;
+          const player = { ...p, before: p.look === 'fireplace' ? p.before ?? 'classic' : p.look ?? 'classic', look: 'fireplace' as const };
+          return derive({ ...glass, preset: 'blocks', followSystem: false, player });
+        });
       },
       setAmbient: (preset, on) =>
         setThemeState((t) => ({ ...t, effects: { ...t.effects, ambient: { ...t.effects.ambient, [preset]: on } } })),

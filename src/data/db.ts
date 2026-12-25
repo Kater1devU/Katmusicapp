@@ -294,6 +294,11 @@ export function getHoursThisMonth(): number {
   });
 }
 
+// Block room: hours played on this phone since the beginning (same estimate as above)
+export function getHoursTotal(): number {
+  return safe(0, (d) => (d.getFirstSync<{ s: number | null }>('SELECT SUM(t.duration) AS s FROM play_history h JOIN tracks t ON t.id = h.track_id')?.s ?? 0) / 3600);
+}
+
 // ---------------- Museum (redesign 07/12): the listening calendar ----------------
 // Days are local calendar days ("YYYY-MM-DD"). Minutes = plays × song length (close enough for a calendar).
 const dayExpr = "date(h.played_at / 1000, 'unixepoch', 'localtime')";

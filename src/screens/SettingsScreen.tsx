@@ -9,6 +9,7 @@ import { updateProfile, useProfile } from '../data/profile';
 import { ProfileEditSheet } from '../components/ProfileEditSheet';
 import { fxLogText } from '../player/fxEngine';
 import React from 'react';
+import { setShake, useShake } from '../player/shake';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Image } from '../components/kit/Img';
 import { useActionSheet } from '../components/ActionSheet';
@@ -145,11 +146,13 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   );
 
   const haptics = useHaptics();
+  const shake = useShake();
   // Listening: listening history (museum), Spotify import
   const playback = (
     <Group label={t('settings.group.playback')} color={GROUP_COLORS.sky}>
       {/* Crossfade moved to the Audio mode sheet (23/12) */}
       <Row first left={<IconTile name="phone-portrait" />} title={t('settings.haptics')} hint={t('settings.hapticsHint')} right={<Toggle value={haptics} onChange={setHaptics} />} />
+      <Row left={<IconTile name="shuffle" />} title={t('settings.shake')} hint={t('settings.shakeHint')} right={<Toggle value={shake} onChange={setShake} />} />
       <Row left={<IconTile name="eye-off" />} title={t('settings.historyPause')} hint={t('settings.historyPauseHint')} right={<Toggle value={historyOff} onChange={setHistoryPaused} />} />
       <Row left={<IconTile name="time" />} title={t('museum.rowTitle')} right={<Chevron />} onPress={() => push({ type: 'stats' })} />
       {/* Import playlists from other apps (28/11): Spotify first */}

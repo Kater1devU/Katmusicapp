@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { landDockStrip } from './src/components/layout';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { PlayerProvider, usePlayerPick } from './src/player/PlayerProvider';
+import { useShakeToSkip } from './src/player/shake';
 import { FloatingDock, useContentInsets } from './src/components/FloatingDock';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -968,6 +969,12 @@ function Boot({ children }: { children: React.ReactNode }) {
 installAppLog();
 // Black box: if the previous run crashed or was killed in the foreground, send its log (after startup settles)
 
+function ShakeToSkip() {
+  const { isPlaying, next } = usePlayerPick('isPlaying', 'next');
+  useShakeToSkip(isPlaying, next);
+  return null;
+}
+
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }} {...rootTouch}>
@@ -975,6 +982,7 @@ export default function App() {
         <ScreenSizeProvider>
         <ThemeProvider>
           <PlayerProvider>
+            <ShakeToSkip />
             <NavProvider>
               {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
               <Boot>

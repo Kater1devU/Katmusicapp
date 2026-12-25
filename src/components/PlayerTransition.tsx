@@ -415,7 +415,8 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   // Chỉ áp cho kiểu viên mini player (dock Apple Music): viên thật hiện dần theo độ mở trên luồng giao diện nên không hở.
   // Bong bóng thì chỉ hiện lại khi JS báo (onClosed) → giấu sớm ở đây là hở một nhịp không có gì (bong bóng nháy)
   const rootVis = useAnimatedStyle(() => {
-    if (playerShotHide.value && p.value < 0.003) return { opacity: 0, display: 'none' as const };
+    // the block / Christmas player draws on Skia canvases, which can show through opacity 0: take it out while closed
+    if ((playerShotHide.value || fireSV.value) && p.value < 0.003) return { opacity: 0, display: 'none' as const };
     if (fadeSV.value && sized.value) return { opacity: interpolate(p.value, [0.003, FADE_LAND], [0, 1], 'clamp'), display: 'flex' as const };
     return { opacity: (sized.value || !liveSV.value) && p.value < 0.003 ? 0 : 1, display: 'flex' as const };
   });

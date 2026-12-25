@@ -14,7 +14,9 @@ const slowClock = makeMutable(0);
 const clockBase = makeMutable(-1);
 // Lớp hiệu ứng có đang chạy không (mở Player / app ở nền: dừng vẽ nhưng VẪN giữ lớp, mở lại không phải dựng từ đầu)
 const RunningContext = createContext(true);
-function useAmbientClock(slow = false) {
+// Always the 30 fps clock: every frame of a background effect makes the glass over it blur again, and at 60 fps the
+// app dropped frames on the phone (Ocean). `_slow` is kept for the callers.
+function useAmbientClock(_slow = false) {
   const running = useContext(RunningContext);
   const cb = useFrameCallback((f) => {
     'worklet';
@@ -26,7 +28,7 @@ function useAmbientClock(slow = false) {
   useEffect(() => {
     cb.setActive(running);
   }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
-  return slow ? slowClock : sharedClock;
+  return slowClock;
 }
 import { useTheme } from '../ThemeProvider';
 import { drawFlake, FLAKE_SVGS } from './snowflakes';
