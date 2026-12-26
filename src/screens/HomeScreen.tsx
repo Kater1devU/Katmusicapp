@@ -51,7 +51,8 @@ import type { Track } from '../data/mock';
 import { useT } from '../i18n';
 import { SmartImage } from '../components/Cover';
 import { checkNetwork, useOffline } from '../data/net';
-import { cacheGet, cacheSet, createPlaylist, getDownloadedTracks, getLikedIds, getPlaylists, getRecent, getTopArtists, isSaved, RecentItem, setSaved, useDbVersion } from '../data/db';
+import { useActionSheet, type SheetAction } from '../components/ActionSheet';
+import { cacheGet, cacheSet, createPlaylist, deletePlaylist, getDownloadedTracks, getLikedIds, getPlaylists, getRecent, getTopArtists, hideRecent, isSaved, RecentItem, setSaved, useDbVersion } from '../data/db';
 import { useDisplayFont } from '../theme/fonts';
 import { useOpenContext } from './openContext';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -252,6 +253,16 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
       <Ionicons name={name} size={22} color={fg} />
     </View>
   );
+  // "New playlist": no solid accent block any more. Blocks: a wooden block with a pixel plus; elsewhere a see-through
+  // tile with a dashed edge and the plus in the accent colour
+  const newCover = () =>
+    theme.style !== 'cartoon' && theme.preset === 'blocks' ? (
+      <Image source={NEW_PLAYLIST_ART} style={[styles.chipCover, { borderRadius: 4 }, chipPic]} />
+    ) : (
+      <View style={[styles.chipCover, { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.colors.accent, backgroundColor: /^#[0-9a-f]{6}$/i.test(theme.colors.accent) ? theme.colors.accent + '1F' : 'transparent' }, popThumb(CHIP_R - 6), chipPic]}>
+        <Ionicons name="add" size={26} color={theme.colors.accent} />
+      </View>
+    );
   const cover = (e: PlEntry) =>
     e.key === 'liked' ? <Image source={ART.liked} style={[styles.chipCover, popThumb(CHIP_R - 6), chipPic]} />
     : e.thumb ? <SmartImage url={e.thumb} size={150} style={[styles.chipCover, popThumb(CHIP_R - 6), chipPic]} /> : e.iconBg ? iconCover(e.icon, ...greyTile(e.iconBg)) : iconCover(e.icon, theme.colors.skeleton, theme.colors.textSecondary);
@@ -278,7 +289,7 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
     return (
       <View style={{ gap: toon ? TOON_GAP : 8 }}>
         {all.map((e) => tile(e.key, e.title, e.sub, e.open, cover(e), true, e.thumb))}
-        {tile('new', t('home.createPlaylist'), undefined, create, iconCover('add', theme.colors.accent, theme.colors.onAccent), true)}
+        {tile('new', t('home.createPlaylist'), undefined, create, newCover(), true)}
       </View>
     );
   }
@@ -288,7 +299,7 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
         {shown.map((e) => tile(e.key, e.title, row ? e.sub : undefined, e.open, cover(e), false, e.thumb))}
         {many
           ? tile('more', t('home.allPlaylists'), t('home.morePlaylists', { n: all.length - 5 }), openLibraryPlaylists, mosaic())
-          : (!row || all.length < 9) && tile('new', t('home.createPlaylist'), row ? t('home.newPlaylistSub') : undefined, create, iconCover('add', theme.colors.accent, theme.colors.onAccent))}
+          : (!row || all.length < 9) && tile('new', t('home.createPlaylist'), row ? t('home.newPlaylistSub') : undefined, create, newCover())}
       </View>
     </>
   );
@@ -331,6 +342,25 @@ function Recent({ list }: { list?: boolean }) {
   }, [depth]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => onTabShown((tab) => tab === 'home' && reload()), []); // eslint-disable-line react-hooks/exhaustive-deps
   const { open } = useOpenContext();
+  const sheet = useActionSheet();
+  // hold an item: take it off the row; a playlist of yours can also be deleted from here
+  const hold = (r: RecentItem) => {
+    const off = () => {
+      hideRecent(r.kind, r.id);
+      setVer((v) => v + 1);
+    };
+    const acts: SheetAction[] = [{ label: t('recent.hide'), icon: 'eye-off-outline', run: off }];
+    if (r.kind === 'local') {
+      acts.push({
+        label: t('recent.deletePlaylist'),
+        icon: 'trash-outline',
+        destructive: true,
+        run: () =>
+          sheet.openConfirm({ title: t('popup.deleteQ', { title: r.title }), keep: t('popup.keepIt'), ok: t('common.delete'), danger: true, onOk: () => { deletePlaylist(r.id); setVer((v) => v + 1); } }),
+      });
+    }
+    sheet.openActions({ title: r.kind === 'liked' ? t('home.liked') : r.title }, acts);
+  };
   const [deck, setDeck] = useState(false);
   const [playingKey, setPlayingKey] = useState<string | undefined>();
   const deckList = useMemo(() => (deck ? getRecent(30) : []), [deck]);
@@ -439,6 +469,7 @@ function Recent({ list }: { list?: boolean }) {
           icon={r.kind === 'liked' ? 'heart' : 'musical-notes'}
           iconBg={r.kind === 'liked' ? '#5B3CC4' : undefined}
           onPress={() => open(r)}
+          onLongPress={() => hold(r)}
         />
       ))}
     </HRow>
@@ -446,6 +477,8 @@ function Recent({ list }: { list?: boolean }) {
     </>
   );
 }
+
+const NEW_PLAYLIST_ART = require('../../assets/art/new_playlist.webp');
 
 export const REGIONS: TrendingRegion[] = ['ZZ', 'VN', 'KR', 'US'];
 export const REGION_FLAG: Record<TrendingRegion, string> = { ZZ: '🌍', VN: '🇻🇳', KR: '🇰🇷', US: '🇺🇸' };

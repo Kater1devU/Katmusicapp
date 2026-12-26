@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
-type KatLock = { setShowWhenLocked(on: boolean): void; isLocked(): boolean; unlock(): void };
+type KatLock = { setShowWhenLocked(on: boolean): void; isLocked(): boolean; unlock(): void; setWidgetTrack?(title: string, artist: string, cover: string): void };
 export const katLock = requireOptionalNativeModule<KatLock>('KatLock'); // null in a build from before it
 
 function flag(key: string) {

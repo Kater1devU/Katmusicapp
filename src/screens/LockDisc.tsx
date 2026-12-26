@@ -4,7 +4,7 @@
 // Android only shows it over the lock screen when Kat was the app on screen as the phone locked; from any other app the
 // usual lock screen comes, with Kat's media card.
 import React, { useEffect, useState } from 'react';
-import { AppState, Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, FadeIn, FadeInDown, FadeInUp, FadeOut, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -28,13 +28,24 @@ export function LockDisc() {
   const { track } = usePlayerPick('track');
   const want = on && !!katLock && !!track?.id;
   const [locked, setLocked] = useState(false);
+  const away = useAside();
 
   useEffect(() => {
     try {
-      katLock?.setShowWhenLocked(want);
+      katLock?.setShowWhenLocked(want && !away);
     } catch {}
     if (!want) setLocked(false);
-  }, [want]);
+  }, [want, away]);
+  // stepped aside: back once the phone is unlocked
+  useEffect(() => {
+    if (!away) return;
+    const id = setInterval(() => {
+      try {
+        if (!katLock?.isLocked()) setAside(false);
+      } catch {}
+    }, 700);
+    return () => clearInterval(id);
+  }, [away]);
 
   // comes back to the screen (the phone was woken up): is it still locked?
   useEffect(() => {
@@ -59,12 +70,34 @@ export function LockDisc() {
     return () => clearInterval(id);
   }, [locked]);
 
-  if (!want || !locked) return null;
+  // not a Modal: a Modal is a window of its own, which Android does not show over the lock screen
+  useEffect(() => {
+    if (!locked) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [locked]);
+  if (!want || !locked || away) return null;
   return (
-    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={() => {}}>
+    <Animated.View entering={FadeIn.duration(250)} style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 9999 }]}>
       <Pick />
-    </Modal>
+    </Animated.View>
   );
+}
+
+// the playing song goes to the home screen widget
+export function WidgetSync() {
+  const { track } = usePlayerPick('track');
+  useEffect(() => {
+    if (!katLock?.setWidgetTrack || !track?.id || track.id === 'none') return;
+    const id = setTimeout(() => {
+      try {
+        const cover = track.thumb ? thumbCandidates(track.thumb, 300)[0] ?? track.thumb : '';
+        katLock?.setWidgetTrack?.(track.title ?? '', track.artist ?? '', cover);
+      } catch {}
+    }, 500);
+    return () => clearTimeout(id);
+  }, [track?.id, track?.title, track?.artist, track?.thumb]);
+  return null;
 }
 
 function Pick() {
@@ -106,19 +139,68 @@ function useSungLine(track: ReturnType<typeof usePlayerPick<'track'>>['track'], 
   }, [lines]);
   return line;
 }
+// Unlock: ask Android for its PIN / fingerprint screen. Some phones (Xiaomi...) ignore that for apps on the lock
+// screen; then Kat steps aside so the phone's own lock screen shows, and comes back once the phone is unlocked.
+let aside = false;
+const asideSubs = new Set<(v: boolean) => void>();
+const setAside = (v: boolean) => {
+  aside = v;
+  asideSubs.forEach((f) => f(v));
+};
+function useAside() {
+  const [v, set] = useState(aside);
+  useEffect(() => {
+    asideSubs.add(set);
+    return () => {
+      asideSubs.delete(set);
+    };
+  }, []);
+  return v;
+}
+let fallback: ReturnType<typeof setTimeout> | null = null;
 const unlockNow = () => {
   try {
     katLock?.unlock();
   } catch {}
+  if (fallback) clearTimeout(fallback);
+  fallback = setTimeout(() => {
+    fallback = null;
+    try {
+      if (katLock?.isLocked()) setAside(true);
+    } catch {}
+  }, 1200);
 };
-function useSwipeUp() {
-  return usePanGesture({
-    activeOffsetY: [-12, 12],
+
+// the whole face follows the finger up and fades; let go high enough and the phone unlocks, else it drops back
+function SwipeUp({ children }: { children: React.ReactNode }) {
+  const lift = useSharedValue(0);
+  const pan = usePanGesture({
+    activeOffsetY: [-10, 10],
+    onUpdate: (e) => {
+      'worklet';
+      lift.value = Math.min(0, e.translationY);
+    },
     onDeactivate: (e) => {
       'worklet';
-      if (e.translationY < -70) scheduleOnRN(unlockNow);
+      if (e.translationY < -60 || e.velocityY < -700) {
+        scheduleOnRN(unlockNow);
+        lift.value = withTiming(-260, { duration: 220 }, () => {
+          'worklet';
+          lift.value = withTiming(0, { duration: 300 });
+        });
+      } else {
+        lift.value = withTiming(0, { duration: 240 });
+      }
     },
   });
+  const st = useAnimatedStyle(() => ({ flex: 1, opacity: 1 + lift.value / 320, transform: [{ translateY: lift.value * 0.6 }] }));
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View collapsable={false} style={st}>
+        {children}
+      </Animated.View>
+    </GestureDetector>
+  );
 }
 
 // ---- Blocks: a jukebox in a wooden room at night, stone buttons, the clock in heavy shadowed digits
@@ -180,10 +262,9 @@ function BlockFace() {
   const at = useProgress();
   const now = useNow();
   const line = useSungLine(track, duration);
-  const pan = useSwipeUp();
   const drift = { transform: [{ translateX: ((now.getMinutes() * 7) % 13) - 6 }, { translateY: ((now.getMinutes() * 5) % 17) - 8 }] };
   return (
-    <GestureDetector gesture={pan}>
+    <SwipeUp>
       <View collapsable={false} style={[styles.root, { backgroundColor: '#14102A' }]}>
         {/* night sky over a wooden floor */}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1B1834' }]}>
@@ -206,10 +287,10 @@ function BlockFace() {
           <Animated.View entering={ZoomIn.delay(150).springify().damping(13)} style={{ width: 320, height: 232, marginTop: 52, transform: [{ scale: 1.2 }] }}>
             <JukeboxPage w={320} height={232} title={track.title} artist={track.artist} playing={isPlaying} share={duration > 0 ? at / duration : 0} />
           </Animated.View>
-          {/* the sung line in a dark square box, like a chat line in a game */}
-          <View style={{ alignSelf: 'stretch', minHeight: 58, marginTop: 34, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', backgroundColor: line ? 'rgba(0,0,0,0.55)' : 'transparent' }}>
+          {/* the sung line, glowing warm like lantern light */}
+          <View style={{ alignSelf: 'stretch', minHeight: 64, marginTop: 30, paddingHorizontal: 8, justifyContent: 'center' }}>
             {line ? (
-              <Animated.Text key={line} entering={FadeIn.duration(260)} numberOfLines={2} style={[styles.line, { color: '#FFF1D8', fontWeight: '900' }, SH]}>
+              <Animated.Text key={line} entering={FadeInUp.duration(320)} exiting={FadeOut.duration(180)} numberOfLines={2} style={[styles.line, styles.glowWarm]}>
                 {line}
               </Animated.Text>
             ) : null}
@@ -225,7 +306,7 @@ function BlockFace() {
           <Text style={[styles.hint, { color: '#FFF1D8', fontWeight: '900' }, SH]}>{t('lock.unlock')}</Text>
         </Pressable>
       </View>
-    </GestureDetector>
+    </SwipeUp>
   );
 }
 
@@ -278,22 +359,11 @@ function Face() {
     return () => clearInterval(id);
   }, [lines]);
 
-  const unlock = () => {
-    try {
-      katLock?.unlock();
-    } catch {}
-  };
-  const pan = usePanGesture({
-    activeOffsetY: [-12, 12],
-    onDeactivate: (e) => {
-      'worklet';
-      if (e.translationY < -70) scheduleOnRN(unlock);
-    },
-  });
+  const unlock = unlockNow;
 
   const big = track.thumb ? thumbCandidates(track.thumb, 600)[0] ?? track.thumb : undefined;
   return (
-    <GestureDetector gesture={pan}>
+    <SwipeUp>
       <View collapsable={false} style={styles.root}>
         {big && <Image source={{ uri: big }} blurRadius={40} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} />}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.55)' }]} />
@@ -317,7 +387,7 @@ function Face() {
           <Text numberOfLines={1} style={styles.artist}>{track.artist}</Text>
           <View style={styles.lineBox}>
             {line ? (
-              <Animated.Text key={line} entering={FadeIn.duration(320)} exiting={FadeOut.duration(200)} numberOfLines={2} style={styles.line}>
+              <Animated.Text key={line} entering={FadeInUp.duration(320)} exiting={FadeOut.duration(200)} numberOfLines={2} style={[styles.line, styles.glowCool]}>
                 {line}
               </Animated.Text>
             ) : null}
@@ -340,7 +410,7 @@ function Face() {
           <Text style={styles.hint}>{t('lock.unlock')}</Text>
         </Pressable>
       </View>
-    </GestureDetector>
+    </SwipeUp>
   );
 }
 
@@ -356,8 +426,10 @@ const styles = StyleSheet.create({
   shine: { position: 'absolute', left: DISC * 0.12, top: DISC * 0.1, width: DISC * 0.34, height: DISC * 0.34, borderRadius: DISC * 0.17, backgroundColor: 'rgba(255,255,255,0.05)' },
   title: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginTop: 30, textAlign: 'center' },
   artist: { color: 'rgba(255,255,255,0.75)', fontSize: 16, fontWeight: '600', marginTop: 4, textAlign: 'center' },
-  lineBox: { height: 56, marginTop: 14, justifyContent: 'center', alignSelf: 'stretch' },
-  line: { color: '#FFFFFF', fontSize: 18, lineHeight: 25, fontWeight: '700', textAlign: 'center' },
+  lineBox: { height: 64, marginTop: 14, justifyContent: 'center', alignSelf: 'stretch' },
+  line: { color: '#FFFFFF', fontSize: 20, lineHeight: 28, fontWeight: '900', textAlign: 'center' },
+  glowWarm: { color: '#FFFBEA', textShadowColor: 'rgba(255,214,102,0.95)', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 14 },
+  glowCool: { textShadowColor: 'rgba(255,255,255,0.85)', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 46, marginTop: 18 },
   play: { width: 70, height: 70, borderRadius: 35, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   foot: { position: 'absolute', bottom: 34, alignItems: 'center' },

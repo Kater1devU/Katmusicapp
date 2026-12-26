@@ -33,7 +33,7 @@ import { setPlayerStage, useAmbientOff, usePlayerUp } from './src/components/pla
 import { GenreScreen } from './src/screens/GenreScreen';
 import { SectionScreen } from './src/screens/SectionScreen';
 import { AudioModeHost } from './src/components/AudioModeSheet';
-import { LockDisc } from './src/screens/LockDisc';
+import { LockDisc, WidgetSync } from './src/screens/LockDisc';
 import { useCoverAccent } from './src/player/lockDisc';
 import { WrapHost } from './src/screens/WrapScreen';
 import { AccountDrawer, DrawerPush } from './src/components/AccountDrawer';
@@ -518,7 +518,7 @@ const StillHosts = React.memo(function StillHosts() {
       <PerfInfo />
       <GlassWarningHost />
       <AudioModeHost />
-      <LockDisc />
+      <WidgetSync />
       <AccountDrawer />
       <AlexMessageHost />
     </>
@@ -816,6 +816,8 @@ function Root() {
       {/* My QR code: last, so it sits over the docks and the player */}
       {/* Wrap (the year in listening): opened from the foil bar on Home, covers everything */}
       <WrapMemo />
+      {/* the record on the lock screen: last, over everything in the window */}
+      <LockDisc />
       {/* Lab-only fps meter (Log → fps hunt) */}
     </View>
     </ActionSheetProvider>

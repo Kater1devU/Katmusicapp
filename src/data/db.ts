@@ -220,7 +220,25 @@ export function getPlayHistory(limit = 50): HeardItem[] {
 
 // Những thứ vừa nghe, mỗi playlist/album/mix chỉ hiện một lần (lần nghe gần nhất).
 // Bài nghe lẻ (từ Search) thì hiện chính bài đó.
+// "Remove from Recently played" (hold an item on Home): hidden until it is played again; the plays stay counted (Wrap,
+// streak). A playlist of yours that was deleted is not listed either.
+export function hideRecent(kind: ContextKind, id: string) {
+  const hidden = kvGet<Record<string, number>>('recentHidden') ?? {};
+  hidden[`${kind}:${id}`] = Date.now();
+  kvSet('recentHidden', hidden);
+}
 export function getRecent(limit = 12): RecentItem[] {
+  const hidden = kvGet<Record<string, number>>('recentHidden') ?? {};
+  const mine = new Set(safe<string[]>([], (d) => d.getAllSync<{ id: string }>('SELECT id FROM playlists').map((r) => r.id)));
+  const keep = (r: RecentItem) => {
+    const at = hidden[`${r.kind}:${r.id}`];
+    if (at && r.playedAt <= at) return false;
+    if (r.kind === 'local' && !mine.has(r.id)) return false;
+    return true;
+  };
+  return getRecentRows(limit + Object.keys(hidden).length + 12).filter(keep).slice(0, limit);
+}
+function getRecentRows(limit: number): RecentItem[] {
   return safe([], (d) => {
     const rows = d.getAllSync<{
       ctx_kind: ContextKind; ctx_id: string; ctx_title: string; ctx_thumb: string | null; played_at: number;

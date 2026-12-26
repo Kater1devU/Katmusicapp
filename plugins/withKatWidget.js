@@ -1,4 +1,6 @@
-// Home screen widget: previous / play-pause / next. It is written into the Android project at prebuild.
+// Home screen widget: the playing song (cover, name, artist) and previous / play-pause / next.
+// The song comes from the app through the kat-lock module (modules/kat-lock), which saves it in the "kat_widget" prefs
+// and the cover in files/kat_widget_cover.png, then asks the widget to redraw. It is written into the Android project at prebuild.
 // The buttons send ordinary media key events, which the player's media session answers (the same path as headset
 // buttons), so no bridge to JavaScript is needed. Tapping the name opens the app.
 const fs = require('fs');
@@ -13,6 +15,9 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -43,8 +48,23 @@ public class KatWidget extends AppWidgetProvider {
     views.setOnClickPendingIntent(R.id.kat_next, key(context, KeyEvent.KEYCODE_MEDIA_NEXT));
     Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
     if (open != null) {
-      views.setOnClickPendingIntent(R.id.kat_name, PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+      PendingIntent go = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+      views.setOnClickPendingIntent(R.id.kat_name, go);
+      views.setOnClickPendingIntent(R.id.kat_cover, go);
     }
+    SharedPreferences song = context.getSharedPreferences("kat_widget", Context.MODE_PRIVATE);
+    String title = song.getString("title", "");
+    views.setTextViewText(R.id.kat_title, title == null || title.isEmpty() ? "Kat" : title);
+    views.setTextViewText(R.id.kat_artist, song.getString("artist", ""));
+    Bitmap cover = null;
+    try {
+      java.io.File file = new java.io.File(context.getFilesDir(), "kat_widget_cover.png");
+      if (file.exists()) cover = BitmapFactory.decodeFile(file.getPath());
+    } catch (Exception e) {
+      cover = null;
+    }
+    if (cover != null) views.setImageViewBitmap(R.id.kat_cover, cover);
+    else views.setImageViewResource(R.id.kat_cover, R.mipmap.ic_launcher);
     views.setImageViewResource(R.id.kat_play, audio.isMusicActive() ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
     return views;
   }
@@ -126,11 +146,15 @@ public class KatWidgetWatcher extends ContentProvider {
 }
 `;
 
-const button = (id, icon, label) => `  <ImageButton android:id="@+id/${id}" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:src="@android:drawable/${icon}" android:tint="#FFF1D8" android:contentDescription="${label}" />`;
+const button = (id, icon, label) => `  <ImageButton android:id="@+id/${id}" android:layout_width="46dp" android:layout_height="match_parent" android:background="@android:color/transparent" android:src="@android:drawable/${icon}" android:tint="#FFF1D8" android:contentDescription="${label}" />`;
 const RES = {
   'layout/kat_widget.xml': `<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/kat_widget_bg" android:paddingStart="16dp" android:paddingEnd="8dp">
-  <TextView android:id="@+id/kat_name" android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingEnd="12dp" android:text="KAT" android:textColor="#FFB45C" android:textSize="20sp" android:textStyle="bold" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/kat_widget_bg" android:paddingStart="8dp" android:paddingEnd="4dp">
+  <ImageView android:id="@+id/kat_cover" android:layout_width="44dp" android:layout_height="44dp" android:scaleType="centerCrop" android:src="@mipmap/ic_launcher" android:contentDescription="Kat" />
+  <LinearLayout android:id="@+id/kat_name" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="4dp">
+    <TextView android:id="@+id/kat_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:text="Kat" android:textColor="#FFF1D8" android:textSize="15sp" android:textStyle="bold" />
+    <TextView android:id="@+id/kat_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="#B3FFF1D8" android:textSize="12sp" />
+  </LinearLayout>
 ${button('kat_prev', 'ic_media_previous', 'Previous')}
 ${button('kat_play', 'ic_media_play', 'Play or pause')}
 ${button('kat_next', 'ic_media_next', 'Next')}
