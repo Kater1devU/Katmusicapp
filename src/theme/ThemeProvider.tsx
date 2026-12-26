@@ -8,6 +8,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { defaultTheme } from './defaultTheme';
 import { AmbientPresetId, PRESETS, ThemePresetId } from './presets';
 import { CoverTint, useCoverTint } from './coverTint';
+import type { BlocksScene } from './types';
+import { BLOCKS_ACCENT, blocksScene } from './effects/blocks';
 import { useCoverAccent } from '../player/lockDisc';
 import { smokePalette, SMOKE_TONES, type SmokeTone } from './smokeTones';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_ORDER, POP_THEMES, popSystemTheme, setPopMode, shapeMode, type PopSettings } from './pop';
@@ -45,7 +47,8 @@ function derive(t: Theme): Theme {
   const preset: ThemePresetId = id in PRESETS ? id : defaultTheme.preset;
   // Khói màu: nền / thẻ / kính / màu nhấn theo dải màu đã chọn ('cover' thì withCover phủ màu ảnh bìa lên sau)
   const tone = t.effects?.smokeTone;
-  const palette = preset === 'smoke' && tone && tone !== 'cover' ? { ...PRESETS.smoke, ...smokePalette(tone) } : PRESETS[preset];
+  const sceneTint = preset === 'blocks' ? BLOCKS_ACCENT[blocksScene(t.effects)] : null;
+  const palette = preset === 'smoke' && tone && tone !== 'cover' ? { ...PRESETS.smoke, ...smokePalette(tone) } : sceneTint ? { ...PRESETS.blocks, accent: sceneTint.accent, accentText: sceneTint.accent, onAccent: sceneTint.onAccent } : PRESETS[preset];
   // Nền là ảnh/video: thẻ dùng màu trong suốt một phần để lộ nền phía sau (trông như kính, cuộn vẫn mượt)
   // Pop: its own flat palette (light or dark like the chosen preset); background media and effects are not drawn
   if (t.style === 'pop') {
@@ -303,7 +306,8 @@ interface ThemeContextValue {
   setButtonShape: (s: 'square' | 'round') => void;
   setGlassNeon: (c: string) => void; // màu đèn neon ('' = màu nhấn theme)
   setStyle: (s: Theme['style']) => void; // Glass or Pop
-  setBlocksTheme: () => void; // the Blocks card on the shelf: Glass + Blocks colours + the block room
+  setBlocksTheme: (scene?: BlocksScene) => void; // the Blocks cards on the shelf: Glass + Blocks colours + the block room
+  setBlocksScene: (scene: BlocksScene) => void; // Theme Studio → Blocks: the picture behind the app
   setPop: (patch: Partial<PopSettings>) => void; // Pop theme / look options
   setDotDark: (dark: boolean) => void; // Dot: light or dark
   setMinimalDark: (dark: boolean) => void;
@@ -498,9 +502,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         appLog('ui', `style → ${style}`);
         setThemeState((t) => derive({ ...t, style, player: playerFor(t, style) }));
       },
-      setBlocksTheme: () => {
-        appLog('ui', 'style → blocks');
-        setThemeState((t) => {
+      setBlocksScene: (scene) => setThemeState((t) => derive({ ...t, effects: { ...t.effects, blocksScene: scene } })),
+      setBlocksTheme: (scene) => {
+        appLog('ui', `style → blocks${scene ? ` (${scene})` : ''}`);
+        setThemeState((t0) => {
+          const t = scene ? { ...t0, effects: { ...t0.effects, blocksScene: scene } } : t0;
           const glass = { ...t, style: 'glass' as const, player: playerFor(t, 'glass') };
           const p = glass.player;
           const player = { ...p, before: p.look === 'fireplace' ? p.before ?? 'classic' : p.look ?? 'classic', look: 'fireplace' as const };

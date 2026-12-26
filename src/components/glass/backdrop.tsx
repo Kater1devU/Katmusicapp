@@ -4,7 +4,8 @@ import { PixelRatio, Platform } from 'react-native';
 import { Skia, TileMode, type SkImage, useImage } from '@shopify/react-native-skia';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useScreenSize } from '../ScreenSize';
-import { BLOCKS_IMAGES, blocksLayout } from '../../theme/effects/blocks';
+import { blocksLayout, blocksPicture } from '../../theme/effects/blocks';
+import { useLove } from '../../data/love';
 import { starryShader } from '../../theme/effects/starry';
 import { smokeShader } from '../../theme/effects/smoke';
 import { auroraSkySvg, meteorSkySvg } from '../../theme/effects/scenes';
@@ -64,8 +65,11 @@ export function GlassBackdropProvider({ children }: { children: React.ReactNode 
   }, [wanted, type, uri]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const smokeKey = theme.preset === 'smoke' ? `${theme.effects.smokeTone}|${theme.effects.smokeTone === 'cover' && cover ? cover.bg + cover.accent : ''}` : '';
-  const blocksImage = useImage(theme.preset === 'blocks' ? ((theme.effects.blocksSunset ?? false) ? BLOCKS_IMAGES.sunset : BLOCKS_IMAGES.night) : null);
-  const key = [wanted, W, H, theme.preset, type, uri, color, dim, theme.colors.glassTint, theme.colors.accent, theme.colors.bg, smokeKey, !!photo, theme.effects.blocksSunset, !!blocksImage].join('|');
+  const love = !!useLove();
+  const blocksImage = useImage(theme.preset === 'blocks' ? blocksPicture(theme.effects, love) : null);
+  // the accent is drawn only by the cover theme's backdrop: with "Button colour from the cover" (Settings) the accent
+  // changes on every song, and keying on it everywhere redrew the backdrop each time, the glass blinking see-through
+  const key = [wanted, W, H, theme.preset, type, uri, color, dim, theme.colors.glassTint, theme.preset === 'cover' ? theme.colors.accent : '', theme.colors.bg, smokeKey, !!photo, theme.effects.blocksSunset, theme.effects.blocksScene ?? '', love, !!blocksImage].join('|');
 
   // the cover theme changes colour on every song: wait for it to settle before redrawing
   const [built, setBuilt] = useState<{ key: string; image: SkImage | null }>({ key: '', image: null });

@@ -312,6 +312,16 @@ export function getHoursThisMonth(): number {
   });
 }
 
+// Minutes played today (local day), same estimate: plays × song length. For the home screen widget
+export function getMinutesToday(): number {
+  return safe(0, (d) => {
+    const n = new Date();
+    const since = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    const r = d.getFirstSync<{ s: number | null }>('SELECT SUM(t.duration) AS s FROM play_history h JOIN tracks t ON t.id = h.track_id WHERE h.played_at >= ?', [since]);
+    return Math.round((r?.s ?? 0) / 60);
+  });
+}
+
 // Block room: hours played on this phone since the beginning (same estimate as above)
 export function getHoursTotal(): number {
   return safe(0, (d) => (d.getFirstSync<{ s: number | null }>('SELECT SUM(t.duration) AS s FROM play_history h JOIN tracks t ON t.id = h.track_id')?.s ?? 0) / 3600);
@@ -464,6 +474,38 @@ export function getLikedTracks(): Track[] {
       .getAllSync<TrackRow>('SELECT t.* FROM liked l JOIN tracks t ON t.id = l.track_id ORDER BY l.liked_at DESC')
       .map(rowToTrack)
   );
+}
+
+// ---- Lists that make themselves (Home, under Recently played), worked out again every time they are opened
+export type SmartId = 'top' | 'forgotten' | 'fresh';
+export const SMART_IDS: SmartId[] = ['top', 'forgotten', 'fresh'];
+const MONTH = 30 * 86400000;
+export function getSmartTracks(id: SmartId, limit = 60): Track[] {
+  const since = Date.now() - MONTH;
+  return safe([], (d) => {
+    if (id === 'top')
+      // played most in the last 30 days, at least twice
+      return d
+        .getAllSync<TrackRow>(
+          `SELECT t.*, COUNT(*) AS n FROM play_history h JOIN tracks t ON t.id = h.track_id
+           WHERE h.played_at >= ? GROUP BY t.id HAVING n >= 2 ORDER BY n DESC, MAX(h.played_at) DESC LIMIT ?`,
+          [since, limit]
+        )
+        .map(rowToTrack);
+    if (id === 'forgotten')
+      // songs you played a lot, and not once in the last 30 days
+      return d
+        .getAllSync<TrackRow>(
+          `SELECT t.*, COUNT(*) AS n, MAX(h.played_at) AS last FROM play_history h JOIN tracks t ON t.id = h.track_id
+           GROUP BY t.id HAVING n >= 3 AND last < ? ORDER BY n DESC LIMIT ?`,
+          [since, limit]
+        )
+        .map(rowToTrack);
+    // liked in the last 30 days, newest first
+    return d
+      .getAllSync<TrackRow>('SELECT t.* FROM liked l JOIN tracks t ON t.id = l.track_id WHERE l.liked_at >= ? ORDER BY l.liked_at DESC LIMIT ?', [since, limit])
+      .map(rowToTrack);
+  });
 }
 
 // Liked Songs keeps its order in liked_at (newest first). After the user drags songs around, rewrite liked_at so the

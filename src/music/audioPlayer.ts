@@ -25,10 +25,11 @@ let userVol = 1;
 let fxMix = 0;
 let duck = 1; // hạ nhỏ tạm thời khi đổi chế độ âm thanh (nhỏ xuống rồi to dần lên)
 let xIn = 1; // crossfade: bài mới to dần từ 0 lên 1
+let norm = 1; // "Even out loudness": a loud song is turned down to YouTube's level (src/player/loudness.ts)
 let sleepFade = 1; // sleep timer: fades to 0 over the last 30 s before it pauses (sleepTimer.ts)
 const volListeners = new Set<(v: number) => void>();
 function applyVolume() {
-  if (pl) pl.volume = userVol * (1 - fxMix) * duck * xIn * sleepFade;
+  if (pl) pl.volume = userVol * (1 - fxMix) * duck * xIn * sleepFade * norm;
 }
 export function getUserVolume() {
   return userVol;
@@ -52,6 +53,16 @@ export function setSleepFade(f: number) {
   sleepFade = v;
   applyVolume();
   volListeners.forEach((l) => l(userVol));
+}
+export function setNormGain(g: number) {
+  const v = Math.max(0.3, Math.min(1, g));
+  if (Math.abs(v - norm) < 0.005) return;
+  norm = v;
+  applyVolume();
+  volListeners.forEach((l) => l(userVol)); // the effects engine follows
+}
+export function getNormGain() {
+  return norm;
 }
 export function getSleepFade() {
   return sleepFade;

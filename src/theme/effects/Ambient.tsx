@@ -15,7 +15,7 @@ const clockBase = makeMutable(-1);
 // Lớp hiệu ứng có đang chạy không (mở Player / app ở nền: dừng vẽ nhưng VẪN giữ lớp, mở lại không phải dựng từ đầu)
 const RunningContext = createContext(true);
 // Always the 30 fps clock: every frame of a background effect makes the glass over it blur again, and at 60 fps the
-// app dropped frames on the phone (Ocean). `_slow` is kept for the callers.
+// app dropped frames on the phone (Ocean). The Blocks scenes use useFullClock, which slows itself down when that happens. `_slow` is kept for the callers.
 function useAmbientClock(_slow = false) {
   const running = useContext(RunningContext);
   const cb = useFrameCallback((f) => {
@@ -39,7 +39,11 @@ import { useScreenSize } from '../../components/ScreenSize';
 import { starryBand, starryShader } from './starry';
 import { auroraSkySvg, LOOSE_PETAL_PATH, meteorSkySvg, PETAL_PATH } from './scenes';
 import { smokeShader } from './smoke';
-import { BLOCKS_IMAGES, BLOCKS_NIGHT_BASE, BLOCKS_PARTS, blocksLayout, FIRE_COLORS, fireLevel, IH, IW } from './blocks';
+import { useLove } from '../../data/love';
+import { MotionSprite } from '../../components/MotionSprite';
+import { useFullClock } from '../../player/fullClock';
+import { ACTOR_FRAMES, LEAVES, SCENE_DATA, WATER } from './blocksScenes';
+import { BLOCKS_NIGHT_BASE, BLOCKS_PARTS, blocksLayout, blocksPicture, blocksScene, type BlocksSceneId, FIRE_COLORS, fireLevel, IH, IW } from './blocks';
 import { smokeUniformColors } from '../smokeTones';
 import { useCoverTint } from '../coverTint';
 
@@ -96,7 +100,7 @@ function pickEffect(theme: ReturnType<typeof useTheme>['theme']): React.ReactEle
   if (theme.preset === 'meteor' && on.meteor) return <MeteorShower level={theme.effects.meteorLevel ?? 1} />;
   if (theme.preset === 'starry' && on.starry) return <StarryDrift />;
   if (theme.preset === 'aurora' && on.aurora) return <AuroraRibbons />;
-  if (theme.preset === 'blocks' && on.blocks && !onMedia) return <BlocksScene />;
+  if (theme.preset === 'blocks' && on.blocks && !onMedia) { const sc = blocksScene(theme.effects); return sc === 'cabin' ? <BlocksScene /> : <BlocksSceneFx scene={sc} />; }
   // Khói phủ kín nền nên chỉ chạy khi nền là màu của bộ (người dùng đặt ảnh / video thì để thấy ảnh của họ)
   if (theme.preset === 'smoke' && on.smoke && !onMedia) return <SmokeSky live />;
   return null;
@@ -113,9 +117,14 @@ export function ThemeScene() {
   // Khói màu: luôn có một khung khói đứng yên làm nền (tắt hiệu ứng, trang đang vuốt quay lại...). Bật hiệu ứng thì lớp khói chạy phủ lên
   if (theme.preset === 'smoke' && theme.background.type === 'preset') return <SmokeSky live={false} />;
   if (theme.preset === 'blocks' && theme.background.type === 'preset') {
-    return <Image pointerEvents="none" source={(theme.effects.blocksSunset ?? false) ? BLOCKS_IMAGES.sunset : BLOCKS_IMAGES.night} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />;
+    return <BlocksStill />;
   }
   return <SvgScene />;
+}
+function BlocksStill() {
+  const { theme } = useTheme();
+  const love = !!useLove();
+  return <Image pointerEvents="none" source={blocksPicture(theme.effects, love)} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />;
 }
 
 function SvgScene() {
@@ -274,6 +283,156 @@ function StarryDrift() {
   return <Layer picture={picture} />;
 }
 
+
+// The other Blocks scenes move a little too: motes of light float up in the crystal cave, snow falls in the forest,
+// petals drift down in the cherry garden. All square, like the blocks; drawn as one picture per frame.
+const FX: Record<Exclude<BlocksSceneId, 'cabin'>, { n: number; colors: string[] }> = {
+  cave: { n: 26, colors: ['#D9A8FF', '#B57CFF', '#7FF5F0'] },
+  snow: { n: 70, colors: ['#FFFFFF', '#E6F0FF'] },
+  sakura: { n: 34, colors: ['#FFB7D5', '#FF8FBF', '#FFD9E8'] },
+};
+function BlocksSceneFx({ scene }: { scene: Exclude<BlocksSceneId, 'cabin'> }) {
+  const love = !!useLove();
+  return (
+    <>
+      {scene === 'sakura' && LEAVES.map((l, i) => <SceneLeaves key={i} leaf={l} i={i} />)}
+      <SceneActor scene={scene} love={love} />
+      <SceneParticles scene={scene} love={love} />
+      <SceneFlakes scene={scene} />
+    </>
+  );
+}
+// the cherry crowns, cut out of the still and swaying a little over it: the near ones more than the far ones
+function SceneLeaves({ leaf, i }: { leaf: (typeof LEAVES)[number]; i: number }) {
+  const { width, height } = useScreenSize();
+  const { image } = blocksLayout(width, height, false);
+  const k = image.w / IW;
+  const [x0, y0, x1, y1] = leaf.crop;
+  const clock = useSceneClock();
+  const st = useAnimatedStyle(() => {
+    const t = clock.value / 1000;
+    const gust = Math.sin(t * 0.9 + i * 1.4) + 0.45 * Math.sin(t * 2.3 + i);
+    return { transform: [{ translateX: gust * leaf.sway * k }, { translateY: Math.sin(t * 1.3 + i * 2) * leaf.sway * 0.35 * k }] };
+  });
+  return <Animated.Image source={leaf.sheet} style={[{ position: 'absolute', left: image.x + x0 * k, top: image.y + y0 * k, width: (x1 - x0) * k, height: (y1 - y0) * k }, st]} />;
+}
+// the people: 36 poses cut from the same render (soft edges; they blink), played forth and back at the screen's full rate
+function SceneActor({ scene, love }: { scene: Exclude<BlocksSceneId, 'cabin'>; love: boolean }) {
+  const { width, height } = useScreenSize();
+  const strip = SCENE_DATA[scene][love ? 'love' : 'solo'];
+  const { image } = blocksLayout(width, height, false);
+  const k = image.w / IW;
+  const [x0, y0, x1, y1] = strip.crop;
+  const clock = useSceneClock();
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: image.x + x0 * k, top: image.y + y0 * k }}>
+      <MotionSprite key={strip.sheet} sheet={strip.sheet} motion={strip.motion} cell={[x1 - x0, y1 - y0]} cols={strip.cols} frames={ACTOR_FRAMES} reach={8} width={(x1 - x0) * k} height={(y1 - y0) * k} clock={clock} />
+    </View>
+  );
+}
+const useSceneClock = () => useFullClock(useContext(RunningContext));
+function SceneParticles({ scene, love }: { scene: Exclude<BlocksSceneId, 'cabin'>; love: boolean }) {
+  const { width, height } = useScreenSize();
+  const clock = useAmbientClock(true);
+  const data = SCENE_DATA[scene][love ? 'love' : 'solo'];
+  const picture = useDerivedValue(() => {
+    const t = clock.value / 1000;
+    const rec = Skia.PictureRecorder();
+    const canvas = rec.beginRecording(Skia.XYWHRect(0, 0, width, height));
+    const paint = Skia.Paint();
+    const { image } = blocksLayout(width, height, false);
+    const k = image.w / IW;
+    // lanterns, windows and crystals breathing: a soft glow over each, flickering (crystals pulse slowly)
+    for (let i = 0; i < data.lights.length; i++) {
+      const [lx, ly, r, g, b, dist] = data.lights[i];
+      const crystal = b > r * 1.2;
+      const f = crystal ? 0.5 + 0.5 * Math.sin(t * 1.3 + i * 1.7) : 0.55 + 0.25 * Math.sin(t * 9 + i * 2.1) + 0.2 * Math.sin(t * 23 + i);
+      const cx = image.x + lx * k;
+      const cy = image.y + ly * k;
+      const rad = (crystal ? 900 : 1400) / Math.max(6, dist) * k;
+      const m = Math.max(r, g, b);
+      const col = `rgba(${Math.round((r / m) * 255)},${Math.round((g / m) * 255)},${Math.round((b / m) * 255)},1)`;
+      const glow = Skia.Paint();
+      glow.setShader(Skia.Shader.MakeRadialGradient({ x: cx, y: cy }, rad, [Skia.Color(col), Skia.Color(col.replace(',1)', ',0)'))], null, TileMode.Clamp));
+      glow.setAlphaf(Math.max(0, f) * (crystal ? 0.35 : 0.3));
+      glow.setBlendMode(BlendMode.Screen);
+      canvas.drawCircle(cx, cy, rad, glow);
+    }
+    // ripples: pixel streaks of light that slide along the water and fade in and out
+    const water = scene === 'cave' ? WATER.cave : scene === 'sakura' ? WATER.sakura : null;
+    if (water) {
+      paint.setColor(Skia.Color(scene === 'cave' ? '#B9A8FF' : '#FFE3D0'));
+      for (let i = 0; i < water.length; i++) {
+        const [wx, wy, ww] = water[i];
+        const a = Math.sin(t * (0.8 + 0.7 * rnd(i, 31)) + i * 2.4);
+        if (a <= 0) continue;
+        paint.setAlphaf(a * (scene === 'cave' ? 0.42 : 0.5));
+        const len = ww * (0.35 + 0.4 * a);
+        const x = wx + (ww - len) * (0.5 + 0.5 * Math.sin(t * 0.7 + i));
+        canvas.drawRect(Skia.XYWHRect(image.x + x * k, image.y + wy * k, len * k, 5 * k), paint);
+      }
+    }
+    // smoke from the cabin's chimney: square puffs growing and fading as they rise
+    if (data.chimney) {
+      const [hx, hy] = data.chimney;
+      const B = 14 * k * 3;
+      for (let i = 0; i < 6; i++) {
+        const u = (t * 0.1 + i / 6) % 1;
+        const s = B * (0.25 + 0.6 * u);
+        paint.setColor(Skia.Color('#C9D2E6'));
+        paint.setAlphaf(0.22 * (1 - u));
+        canvas.drawRect(Skia.XYWHRect(image.x + hx * k - s / 2 + u * B * 1.2, image.y + hy * k - s - u * B * 5, s, s), paint);
+      }
+    }
+    return rec.finishRecordingAsPicture();
+  });
+  return <Layer picture={picture} />;
+}
+// snow, petals, motes of light: at the screen's full rate
+function SceneFlakes({ scene }: { scene: Exclude<BlocksSceneId, 'cabin'> }) {
+  const { width, height } = useScreenSize();
+  const clock = useSceneClock();
+  const looks = useMemo(() => {
+    const { n, colors } = FX[scene];
+    return Array.from({ length: n }, (_, i) => ({ r1: rnd(i, 21), r2: rnd(i, 22), r3: rnd(i, 23), color: Skia.Color(colors[i % colors.length]) }));
+  }, [scene]);
+  const picture = useDerivedValue(() => {
+    const t = clock.value / 1000;
+    const rec = Skia.PictureRecorder();
+    const canvas = rec.beginRecording(Skia.XYWHRect(0, 0, width, height));
+    const paint = Skia.Paint();
+    const n = looks.length;
+    const u = width / 390; // one stage unit
+    for (let i = 0; i < n; i++) {
+      const { r1, r2, r3, color } = looks[i];
+      paint.setColor(color);
+      if (scene === 'snow') {
+        const k = (t * (0.05 + 0.05 * r2) + r1) % 1;
+        const s = (2 + Math.round(r3 * 2)) * u;
+        const x = ((r3 * 1.3 + 0.1) % 1) * width + Math.sin(t * (0.6 + r1) + i) * 14 * u;
+        paint.setAlphaf(0.55 + 0.45 * r2);
+        canvas.drawRect(Skia.XYWHRect(x, k * (height + 20) - 10, s, s), paint);
+      } else if (scene === 'sakura') {
+        const k = (t * (0.035 + 0.03 * r2) + r1) % 1;
+        const s = (3 + Math.round(r3 * 2)) * u;
+        const x = (r3 + k * 0.5) % 1 * width + Math.sin(t * (0.9 + r1) + i * 3) * 22 * u;
+        const flip = Math.abs(Math.sin(t * (2 + r2 * 2) + i)); // a petal turning over: thin, then wide
+        paint.setAlphaf(0.9);
+        canvas.drawRect(Skia.XYWHRect(x, k * (height + 20) - 10, Math.max(u, s * flip), s * 0.7), paint);
+      } else {
+        // the cave: points of light rising slowly from the lower half, pulsing
+        const k = (t * (0.02 + 0.02 * r2) + r1) % 1;
+        const s = (2 + Math.round(r3 * 2)) * u;
+        const x = (0.08 + 0.84 * r3) * width + Math.sin(t * 0.7 + i) * 18 * u;
+        const y = height * (0.95 - k * 0.7);
+        paint.setAlphaf(Math.max(0, Math.sin(k * Math.PI)) * (0.5 + 0.5 * Math.sin(t * 3 + i)));
+        canvas.drawRect(Skia.XYWHRect(x, y, s, s), paint);
+      }
+    }
+    return rec.finishRecordingAsPicture();
+  });
+  return <Layer picture={picture} />;
+}
 
 // Blocks. At night the person nods along, the dog tilts its head and wags, the cat breathes and flicks its tail: each is
 // a small picture that is only rotated / scaled over the still scene. Fire, smoke and fireflies are drawn on top.

@@ -34,8 +34,7 @@ import type { Collection } from '../music/ytmusic';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import {
   deletePlaylist, getLikedTracks, getDownloadedTracks, getPlaylist, getPlaylistTracks, isSaved, kvGet, kvSet, PlayContext, removeFromPlaylist, reorderLiked, reorderPlaylist,
-  renamePlaylist, setPlaylistCover, setPlaylistDescription, setPlaylistPublic, setSaved, useDbVersion,
-} from '../data/db';
+  renamePlaylist, setPlaylistCover, setPlaylistDescription, setPlaylistPublic, setSaved, useDbVersion, getSmartTracks, type SmartId } from '../data/db';
 import { useScreenSize } from '../components/ScreenSize';
 import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
@@ -89,6 +88,10 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     if (page.source === 'yt') {
       const k = getKept(page.kind, page.id);
       return k ? { rows: k.songs, info: { title: k.title || page.title, subtitle: k.subtitle, thumb: k.thumb ?? page.thumb, owner: k.owner as Info['owner'] }, isPublic: false } : null;
+    }
+    if (page.source === 'smart') {
+      const list = getSmartTracks(page.id as SmartId);
+      return { rows: list, info: { title: page.title, subtitle: `${t('col.songs', { n: list.length })} · ${t('smart.daily')}`, thumb: list[0]?.thumb }, isPublic: false };
     }
     if (page.source === 'downloads') {
       const list = getDownloadedTracks(5000);
@@ -193,7 +196,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
 
   // Liked Songs / playlist tự tạo: đọc từ máy, tự cập nhật khi dữ liệu đổi
   useEffect(() => {
-    if (page.source !== 'liked' && page.source !== 'local' && page.source !== 'downloads') return;
+    if (page.source !== 'liked' && page.source !== 'local' && page.source !== 'downloads' && page.source !== 'smart') return;
     if (firstRead.current) {
       firstRead.current = false; // just read above
       return;
@@ -209,6 +212,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const ctx = useMemo<PlayContext>(() => {
     if (page.source === 'liked') return { kind: 'liked', id: 'liked', title: t('home.liked') };
     if (page.source === 'downloads') return { kind: 'mix', id: 'downloads', title: t('offline.downloaded') };
+    if (page.source === 'smart') return { kind: 'mix', id: `smart:${page.id}`, title: page.title, thumb: info.thumb };
     if (page.source === 'local') return { kind: 'local', id: page.id, title: info.title, thumb: info.thumb };
     if (page.source === 'shared') return { kind: 'shared', id: page.id, title: info.title, thumb: info.thumb };
     if (page.source === 'trending') return { kind: 'chart', id: page.id, title: info.title, thumb: info.thumb };

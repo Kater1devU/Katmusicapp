@@ -16,6 +16,8 @@ import { useLyrics } from '../music/lyrics';
 import { getLiveRate } from '../player/fxEngine';
 import { playClock, usePlayerPick } from '../player/PlayerProvider';
 import { katLock, useLockDisc } from '../player/lockDisc';
+import { getMinutesToday } from '../data/db';
+import { getStreak } from '../data/streak';
 import { useProgress } from '../player/PlayerProvider';
 import { useTheme } from '../theme/ThemeProvider';
 import { BLOCK_WOOD, JukeboxPage, KeyBack, KeyIcon, NightSky, bevel, useLoop, type KeyId } from '../components/deck/blocks';
@@ -84,19 +86,39 @@ export function LockDisc() {
   );
 }
 
-// the playing song goes to the home screen widget
+// the playing song goes to the home screen widget, with today's listening time and the streak under the artist
+function todayLine(t: ReturnType<typeof useT>) {
+  const m = getMinutesToday();
+  const s = getStreak().current;
+  const time = m < 60 ? t('widget.min', { n: m }) : t('widget.hm', { h: Math.floor(m / 60), m: two(m % 60) });
+  return `${t('widget.today', { time })}${s >= 2 ? ` · 🔥${s}` : ''}`;
+}
 export function WidgetSync() {
+  const t = useT();
+  const { theme } = useTheme();
+  const blocks = theme.style !== 'cartoon' && theme.preset === 'blocks';
+  useEffect(() => {
+    try {
+      katLock?.setWidgetStyle?.(blocks ? 'blocks' : '');
+    } catch {}
+  }, [blocks]);
   const { track } = usePlayerPick('track');
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 5 * 60_000);
+    return () => clearInterval(id);
+  }, []);
   useEffect(() => {
     if (!katLock?.setWidgetTrack || !track?.id || track.id === 'none') return;
     const id = setTimeout(() => {
       try {
         const cover = track.thumb ? thumbCandidates(track.thumb, 300)[0] ?? track.thumb : '';
-        katLock?.setWidgetTrack?.(track.title ?? '', track.artist ?? '', cover);
+        const line = [track.artist, todayLine(t)].filter(Boolean).join(' · ');
+        katLock?.setWidgetTrack?.(track.title ?? '', line, cover);
       } catch {}
     }, 500);
     return () => clearTimeout(id);
-  }, [track?.id, track?.title, track?.artist, track?.thumb]);
+  }, [track?.id, track?.title, track?.artist, track?.thumb, tick, t]);
   return null;
 }
 

@@ -16,12 +16,18 @@ import { beforeGlass } from './GlassWarning';
 import { useTheme } from '../theme/ThemeProvider';
 import { isLightBg } from '../theme/accents';
 import { useT } from '../i18n';
-import type { Theme } from '../theme/types';
+import type { BlocksScene, Theme } from '../theme/types';
 
 type Style = Theme['style'];
 // 'blocks' is not a style of its own: it is Glass with the Blocks colours, given a card so it can be found
-const SHELF: { id: Style | 'blocks'; name: string; light: number; dark: number }[] = [
+type ShelfId = Style | 'blocks' | 'blocks-cave' | 'blocks-snow' | 'blocks-sakura';
+// the Blocks scenes each get a card of their own (Blocks colours, another picture and button colour)
+const SCENE_OF: Partial<Record<ShelfId, BlocksScene>> = { blocks: 'cabin', 'blocks-cave': 'cave', 'blocks-snow': 'snow', 'blocks-sakura': 'sakura' };
+const SHELF: { id: ShelfId; name: string; light: number; dark: number }[] = [
   { id: 'blocks', name: '', light: require('../../assets/themes/blocks-light.webp'), dark: require('../../assets/themes/blocks-dark.webp') },
+  { id: 'blocks-cave', name: '', light: require('../../assets/themes/blocks-cave.webp'), dark: require('../../assets/themes/blocks-cave.webp') },
+  { id: 'blocks-snow', name: '', light: require('../../assets/themes/blocks-snow.webp'), dark: require('../../assets/themes/blocks-snow.webp') },
+  { id: 'blocks-sakura', name: '', light: require('../../assets/themes/blocks-sakura.webp'), dark: require('../../assets/themes/blocks-sakura.webp') },
   { id: 'haze', name: '', light: require('../../assets/themes/haze-light.webp'), dark: require('../../assets/themes/haze-dark.webp') }, // '' = a name in the app's language
   { id: 'minimal', name: '', light: require('../../assets/themes/minimal-light.webp'), dark: require('../../assets/themes/minimal-dark.webp') },
   { id: 'cartoon', name: 'Cartoon', light: require('../../assets/themes/cartoon-light.webp'), dark: require('../../assets/themes/cartoon-dark.webp') },
@@ -59,7 +65,8 @@ export function ThemeShelf({ bleed, room, dark, children }: { bleed: number; roo
   const reduced = useReducedMotion();
   const pop = theme.style === 'pop';
   const { text, textSecondary, border, bg } = theme.colors;
-  const current = theme.style === 'glass' && theme.preset === 'blocks' ? 'blocks' : theme.style;
+  const scene = theme.effects.blocksScene ?? 'cabin';
+  const current: ShelfId = theme.style === 'glass' && theme.preset === 'blocks' ? (scene === 'cabin' ? 'blocks' : (`blocks-${scene}` as ShelfId)) : theme.style;
   const now = Math.max(0, SHELF.findIndex((s) => s.id === current));
   const [mid, setMid] = useState(now); // the style being looked at
   const view = Math.min(width, 520); // the page's own width
@@ -113,13 +120,19 @@ export function ThemeShelf({ bleed, room, dark, children }: { bleed: number; roo
   }, [step, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const start = useMemo(() => ({ x: now * step, y: 0 }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const nameOf = (i: number) => SHELF[i].name || t(SHELF[i].id === 'blocks' ? 'preset.blocks' : SHELF[i].id === 'minimal' ? 'settings.playerMinimal' : 'studio.kind.default');
-  const use = (id: Style | 'blocks') => {
-    if (id === 'blocks') return beforeGlass(setBlocksTheme);
+  const nameOf = (i: number) => {
+    const id = SHELF[i].id;
+    if (SHELF[i].name) return SHELF[i].name;
+    if (id.startsWith('blocks-')) return t(`blocks.scene.${SCENE_OF[id]}` as never);
+    return t(id === 'blocks' ? 'preset.blocks' : id === 'minimal' ? 'settings.playerMinimal' : 'studio.kind.default');
+  };
+  const use = (id: ShelfId) => {
+    const sc = SCENE_OF[id];
+    if (sc) return beforeGlass(() => setBlocksTheme(sc));
     // Glass picked while on Blocks: back to plain Glass colours
     const leave = theme.preset === 'blocks' && id === 'glass';
     const go = () => {
-      setStyle(id);
+      setStyle(id as Style);
       if (leave) setPreset('dark');
     };
     return id === 'glass' && theme.style !== 'glass' ? beforeGlass(go) : go();
@@ -153,7 +166,7 @@ export function ThemeShelf({ bleed, room, dark, children }: { bleed: number; roo
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={{ color: text, fontSize: 20, fontWeight: '800' }}>{nameOf(mid)}</Text>
           <Text numberOfLines={2} style={{ color: textSecondary, fontSize: 13, lineHeight: 17, minHeight: 34, marginTop: 2 }}>
-            {t(`studio.kindHint.${SHELF[mid].id}` as never)}
+            {t((SHELF[mid].id.startsWith('blocks-') ? `blocks.hint.${SCENE_OF[SHELF[mid].id]}` : `studio.kindHint.${SHELF[mid].id}`) as never)}
           </Text>
         </View>
         <Tap

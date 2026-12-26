@@ -46,6 +46,9 @@ public class KatWidget extends AppWidgetProvider {
     views.setOnClickPendingIntent(R.id.kat_prev, key(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
     views.setOnClickPendingIntent(R.id.kat_play, key(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
     views.setOnClickPendingIntent(R.id.kat_next, key(context, KeyEvent.KEYCODE_MEDIA_NEXT));
+    views.setOnClickPendingIntent(R.id.kat_bprev, key(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
+    views.setOnClickPendingIntent(R.id.kat_bplay, key(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+    views.setOnClickPendingIntent(R.id.kat_bnext, key(context, KeyEvent.KEYCODE_MEDIA_NEXT));
     Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
     if (open != null) {
       PendingIntent go = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -56,6 +59,8 @@ public class KatWidget extends AppWidgetProvider {
     String title = song.getString("title", "");
     views.setTextViewText(R.id.kat_title, title == null || title.isEmpty() ? "Kat" : title);
     views.setTextViewText(R.id.kat_artist, song.getString("artist", ""));
+    views.setTextViewText(R.id.kat_btitle, title == null || title.isEmpty() ? "Kat" : title);
+    views.setTextViewText(R.id.kat_bartist, song.getString("artist", ""));
     Bitmap cover = null;
     try {
       java.io.File file = new java.io.File(context.getFilesDir(), "kat_widget_cover.png");
@@ -65,7 +70,24 @@ public class KatWidget extends AppWidgetProvider {
     }
     if (cover != null) views.setImageViewBitmap(R.id.kat_cover, cover);
     else views.setImageViewResource(R.id.kat_cover, R.mipmap.ic_launcher);
-    views.setImageViewResource(R.id.kat_play, audio.isMusicActive() ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
+    boolean playing = audio.isMusicActive();
+    views.setImageViewResource(R.id.kat_play, playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
+    // Blocks theme in the app: wooden planks behind, block buttons with pixel drawings
+    boolean blocks = "blocks".equals(song.getString("style", ""));
+    int plain = blocks ? android.view.View.GONE : android.view.View.VISIBLE;
+    int block = blocks ? android.view.View.VISIBLE : android.view.View.GONE;
+    views.setViewVisibility(R.id.kat_wood, block);
+    views.setViewVisibility(R.id.kat_title, plain);
+    views.setViewVisibility(R.id.kat_artist, plain);
+    views.setViewVisibility(R.id.kat_btitle, block);
+    views.setViewVisibility(R.id.kat_bartist, block);
+    views.setViewVisibility(R.id.kat_prev, plain);
+    views.setViewVisibility(R.id.kat_play, plain);
+    views.setViewVisibility(R.id.kat_next, plain);
+    views.setViewVisibility(R.id.kat_bprev, block);
+    views.setViewVisibility(R.id.kat_bplay, block);
+    views.setViewVisibility(R.id.kat_bnext, block);
+    views.setImageViewResource(R.id.kat_bplay, playing ? R.drawable.kat_px_pause : R.drawable.kat_px_play);
     return views;
   }
 
@@ -147,18 +169,29 @@ public class KatWidgetWatcher extends ContentProvider {
 `;
 
 const button = (id, icon, label) => `  <ImageButton android:id="@+id/${id}" android:layout_width="46dp" android:layout_height="match_parent" android:background="@android:color/transparent" android:src="@android:drawable/${icon}" android:tint="#FFF1D8" android:contentDescription="${label}" />`;
+const blockButton = (id, img, label) => `    <ImageButton android:id="@+id/${id}" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginStart="5dp" android:padding="0dp" android:scaleType="fitCenter" android:background="@android:color/transparent" android:src="@drawable/${img}" android:visibility="gone" android:contentDescription="${label}" />`;
+// pictures for the block look, copied from assets/widget at prebuild
+const PIXELS = { 'kat_px_wood.png': 'wood.png', 'kat_px_prev.png': 'prev.png', 'kat_px_next.png': 'next.png', 'kat_px_play.png': 'play.png', 'kat_px_pause.png': 'pause.png' };
 const RES = {
   'layout/kat_widget.xml': `<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/kat_widget_bg" android:paddingStart="8dp" android:paddingEnd="4dp">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/kat_widget_bg">
+  <ImageView android:id="@+id/kat_wood" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:src="@drawable/kat_px_wood" android:visibility="gone" android:contentDescription="@null" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="6dp">
   <ImageView android:id="@+id/kat_cover" android:layout_width="44dp" android:layout_height="44dp" android:scaleType="centerCrop" android:src="@mipmap/ic_launcher" android:contentDescription="Kat" />
   <LinearLayout android:id="@+id/kat_name" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="4dp">
-    <TextView android:id="@+id/kat_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:text="Kat" android:textColor="#FFF1D8" android:textSize="15sp" android:textStyle="bold" />
-    <TextView android:id="@+id/kat_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="#B3FFF1D8" android:textSize="12sp" />
+    <TextView android:id="@+id/kat_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:text="Kat" android:textColor="#FFF1D8" android:textSize="15sp" android:textStyle="bold" android:shadowColor="#000000" android:shadowDx="2" android:shadowDy="2" android:shadowRadius="0.01" />
+    <TextView android:id="@+id/kat_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textColor="#E6FFF1D8" android:textSize="12sp" android:shadowColor="#000000" android:shadowDx="1.5" android:shadowDy="1.5" android:shadowRadius="0.01" />
+    <TextView android:id="@+id/kat_btitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:text="Kat" android:fontFamily="@font/kat_pixel" android:includeFontPadding="false" android:textColor="#FFF1D8" android:textSize="21sp" android:shadowColor="#000000" android:shadowDx="2.5" android:shadowDy="2.5" android:shadowRadius="0.01" android:visibility="gone" />
+    <TextView android:id="@+id/kat_bartist" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFamily="@font/kat_pixel" android:includeFontPadding="false" android:textColor="#E6FFF1D8" android:textSize="16sp" android:shadowColor="#000000" android:shadowDx="2" android:shadowDy="2" android:shadowRadius="0.01" android:visibility="gone" />
   </LinearLayout>
 ${button('kat_prev', 'ic_media_previous', 'Previous')}
 ${button('kat_play', 'ic_media_play', 'Play or pause')}
 ${button('kat_next', 'ic_media_next', 'Next')}
-</LinearLayout>
+${blockButton('kat_bprev', 'kat_px_prev', 'Previous')}
+${blockButton('kat_bplay', 'kat_px_play', 'Play or pause')}
+${blockButton('kat_bnext', 'kat_px_next', 'Next')}
+  </LinearLayout>
+</FrameLayout>
 `,
   'drawable/kat_widget_bg.xml': `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
@@ -184,6 +217,12 @@ module.exports = (config) => {
       write(path.join(main, 'java', ...pkg.split('.'), 'KatWidget.java'), java(pkg));
       write(path.join(main, 'java', ...pkg.split('.'), 'KatWidgetWatcher.java'), watcher(pkg));
       for (const [name, text] of Object.entries(RES)) write(path.join(main, 'res', name), text);
+      const pixels = path.join(main, 'res', 'drawable-nodpi');
+      fs.mkdirSync(pixels, { recursive: true });
+      for (const [to, from] of Object.entries(PIXELS)) fs.copyFileSync(path.join(cfg.modRequest.projectRoot, 'assets', 'widget', from), path.join(pixels, to));
+      // the pixel font (VT323, SIL Open Font License: assets/widget/kat_pixel-OFL.txt) for the block look's text
+      fs.mkdirSync(path.join(main, 'res', 'font'), { recursive: true });
+      fs.copyFileSync(path.join(cfg.modRequest.projectRoot, 'assets', 'widget', 'kat_pixel.ttf'), path.join(main, 'res', 'font', 'kat_pixel.ttf'));
       return cfg;
     },
   ]);

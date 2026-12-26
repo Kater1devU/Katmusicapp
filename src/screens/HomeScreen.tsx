@@ -11,6 +11,7 @@ import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components
 import { dotSunk } from '../components/kit/pill';
 import { Tap } from '../components/Tap';
 import { WrapPill } from '../components/WrapPill';
+import { LoveCard } from '../components/LoveCard';
 import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, once, useRemote } from '../data/homeData';
 import { HomeBento } from '../components/HomeBento';
 import { MomentsSection } from '../components/MomentsSection';
@@ -52,7 +53,7 @@ import { useT } from '../i18n';
 import { SmartImage } from '../components/Cover';
 import { checkNetwork, useOffline } from '../data/net';
 import { useActionSheet, type SheetAction } from '../components/ActionSheet';
-import { cacheGet, cacheSet, createPlaylist, deletePlaylist, getDownloadedTracks, getLikedIds, getPlaylists, getRecent, getTopArtists, hideRecent, isSaved, RecentItem, setSaved, useDbVersion } from '../data/db';
+import { cacheGet, cacheSet, createPlaylist, deletePlaylist, getDownloadedTracks, getLikedIds, getPlaylists, getRecent, getSmartTracks, getTopArtists, hideRecent, SMART_IDS, type SmartId, isSaved, RecentItem, setSaved, useDbVersion } from '../data/db';
 import { useDisplayFont } from '../theme/fonts';
 import { useOpenContext } from './openContext';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -478,6 +479,41 @@ function Recent({ list }: { list?: boolean }) {
   );
 }
 
+// Lists that make themselves from what you play and like; a list shows once it has at least 3 songs
+const SMART_LOOK: Record<SmartId, { icon: keyof typeof Ionicons.glyphMap; bg: string }> = {
+  top: { icon: 'flame', bg: '#C2410C' },
+  forgotten: { icon: 'time', bg: '#4F46E5' },
+  fresh: { icon: 'sparkles', bg: '#BE185D' },
+};
+function SmartLists() {
+  const t = useT();
+  const { push } = useNav();
+  const dbv = useDbVersion();
+  const lists = useMemo(
+    () => SMART_IDS.map((id) => ({ id, songs: getSmartTracks(id, 60) })).filter((l) => l.songs.length >= 3),
+    [dbv] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  if (!lists.length) return null;
+  return (
+    <>
+      <SectionTitle title={t('smart.title')} />
+      <HRow>
+        {lists.map(({ id, songs }) => (
+          <RecentCard
+            key={id}
+            title={t(`smart.${id}`)}
+            subtitle={t('col.songs', { n: songs.length })}
+            art={ART[`smart_${id}`]}
+            icon={SMART_LOOK[id].icon}
+            iconBg={SMART_LOOK[id].bg}
+            onPress={() => push({ type: 'collection', source: 'smart', kind: 'playlist', id, title: t(`smart.${id}`) })}
+          />
+        ))}
+      </HRow>
+    </>
+  );
+}
+
 const NEW_PLAYLIST_ART = require('../../assets/art/new_playlist.webp');
 
 export const REGIONS: TrendingRegion[] = ['ZZ', 'VN', 'KR', 'US'];
@@ -830,7 +866,12 @@ const SongSections = React.memo(function SongSections({ sections, landscape }: {
       case 'myPlaylists':
         return <MyPlaylists row={!landscape} />;
       case 'recent':
-        return <Recent list={landscape} />;
+        return (
+          <>
+            <Recent list={landscape} />
+            <SmartLists />
+          </>
+        );
       case 'moments':
         return <MomentsSection Title={SectionTitle} />;
       case 'trending':
@@ -1091,6 +1132,7 @@ export function HomeScreen() {
       )}
       {/* Wrap (15/12): the foil bar that opens the year's Wrap; draws nothing outside December / January or with too little history */}
       {!landscape && <WrapPill />}
+      {!landscape && <LoveCard />}
       <SongSections sections={visibleStable} landscape={landscape} />
     </Animated.View>
     </View>

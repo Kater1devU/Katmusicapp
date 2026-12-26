@@ -3,4 +3,7 @@ export const ART = {
   banner: require('../../assets/art/banner.webp'),
   liked: require('../../assets/art/liked.webp'),
   downloads: require('../../assets/art/downloads.webp'),
+  smart_top: require('../../assets/art/smart_top.webp'),
+  smart_forgotten: require('../../assets/art/smart_forgotten.webp'),
+  smart_fresh: require('../../assets/art/smart_fresh.webp'),
 };

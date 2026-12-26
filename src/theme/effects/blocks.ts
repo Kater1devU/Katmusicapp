@@ -5,6 +5,35 @@ export const BLOCKS_IMAGES = {
   sunset: require('../../../assets/blocks/sunset.webp'),
   night: require('../../../assets/blocks/night.webp'),
 };
+// the other Blocks scenes (drawn by our own block renderer): a crystal cave, a snowy forest at night, a cherry garden
+export const BLOCKS_SCENES = {
+  cave: require('../../../assets/blocks/scene-cave.webp'),
+  snow: require('../../../assets/blocks/scene-snow.webp'),
+  sakura: require('../../../assets/blocks/scene-sakura.webp'),
+};
+// with "Days together" on, she is in the picture too
+export const BLOCKS_SCENES_LOVE = {
+  cave: require('../../../assets/blocks/scene-cave-love.webp'),
+  snow: require('../../../assets/blocks/scene-snow-love.webp'),
+  sakura: require('../../../assets/blocks/scene-sakura-love.webp'),
+};
+export type BlocksSceneId = 'cabin' | keyof typeof BLOCKS_SCENES;
+export function blocksScene(effects: { blocksScene?: string } | undefined): BlocksSceneId {
+  const s = effects?.blocksScene;
+  return s === 'cave' || s === 'snow' || s === 'sakura' ? s : 'cabin';
+}
+export function blocksPicture(effects: { blocksScene?: string; blocksSunset?: boolean } | undefined, love = false): number {
+  const s = blocksScene(effects);
+  if (s !== 'cabin') return (love ? BLOCKS_SCENES_LOVE : BLOCKS_SCENES)[s];
+  return effects?.blocksSunset ? BLOCKS_IMAGES.sunset : BLOCKS_IMAGES.night;
+}
+// each scene's button colour (the rest of the Blocks palette stays)
+export const BLOCKS_ACCENT: Record<BlocksSceneId, { accent: string; onAccent: string } | null> = {
+  cabin: null,
+  cave: { accent: '#C79BFF', onAccent: '#1E0B33' },
+  snow: { accent: '#9FD8FF', onAccent: '#0B1E33' },
+  sakura: { accent: '#FF9CC6', onAccent: '#3A0A20' },
+};
 // Night scene in layers: the picture without the moving parts, then each part (box in picture pixels, pivot as 0..1).
 // ids: 1 the person's head, 2 the dog's head, 3 the dog's tail, 4 the cat, 5 the cat's tail
 export const BLOCKS_NIGHT_BASE = require('../../../assets/blocks/night-base.webp');

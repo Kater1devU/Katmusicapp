@@ -855,7 +855,7 @@ function context(): Ctx | null {
     feed = buildEq(ctx, input);
     applyEq();
     master = ctx.createGain();
-    master.gain.value = mix * audio().getUserVolume() * audio().getSleepFade(); // already 1 when the first song waits for the effects
+    master.gain.value = mix * audio().getUserVolume() * audio().getSleepFade() * audio().getNormGain(); // already 1 when the first song waits for the effects
     duckNode = ctx.createGain();
     duckNode.gain.value = duck;
     master.connect(duckNode);
@@ -1328,7 +1328,7 @@ let mix = 0;
 let mixTimer: ReturnType<typeof setInterval> | null = null;
 function setMix(target: number, seconds = 0.35) {
   const c = ctx;
-  const vol = audio().getUserVolume() * audio().getSleepFade();
+  const vol = audio().getUserVolume() * audio().getSleepFade() * audio().getNormGain();
   if (c && master) {
     const now = c.currentTime;
     master.gain.cancelScheduledValues(now);

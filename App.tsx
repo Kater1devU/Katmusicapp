@@ -34,6 +34,7 @@ import { GenreScreen } from './src/screens/GenreScreen';
 import { SectionScreen } from './src/screens/SectionScreen';
 import { AudioModeHost } from './src/components/AudioModeSheet';
 import { LockDisc, WidgetSync } from './src/screens/LockDisc';
+import { LoudnessSync } from './src/player/loudness';
 import { useCoverAccent } from './src/player/lockDisc';
 import { WrapHost } from './src/screens/WrapScreen';
 import { AccountDrawer, DrawerPush } from './src/components/AccountDrawer';
@@ -88,6 +89,7 @@ const ThemeStudioScreen = lazyScreen(() => (require('./src/screens/ThemeStudioSc
 const ImportScreen = lazyScreen(() => (require('./src/screens/ImportScreen') as typeof import('./src/screens/ImportScreen')).ImportScreen);
 const AlexScreen = lazyScreen(() => (require('./src/screens/AlexScreen') as typeof import('./src/screens/AlexScreen')).AlexScreen);
 const MyCollectionScreen = lazyScreen(() => (require('./src/screens/MyCollectionScreen') as typeof import('./src/screens/MyCollectionScreen')).MyCollectionScreen);
+const LoveScreen = lazyScreen(() => (require('./src/screens/LoveScreen') as typeof import('./src/screens/LoveScreen')).LoveScreen);
 const BordersScreen = lazyScreen(() => (require('./src/screens/BordersScreen') as typeof import('./src/screens/BordersScreen')).BordersScreen);
 const EditProfileScreen = lazyScreen(() => (require('./src/screens/EditProfileScreen') as typeof import('./src/screens/EditProfileScreen')).EditProfileScreen);
 const DockSettingsScreen = lazyScreen(() => (require('./src/screens/DockSettingsScreen') as typeof import('./src/screens/DockSettingsScreen')).DockSettingsScreen);
@@ -460,6 +462,8 @@ const PageBody = React.memo(function PageBody({ pg }: { pg: Page }) {
         <EditProfileScreen />
       ) : pg.type === 'borders' ? (
         <BordersScreen />
+      ) : pg.type === 'love' ? (
+        <LoveScreen />
       ) : pg.type === 'myCollection' ? (
         <MyCollectionScreen />
       ) : pg.type === 'settings' ? (
@@ -519,6 +523,7 @@ const StillHosts = React.memo(function StillHosts() {
       <GlassWarningHost />
       <AudioModeHost />
       <WidgetSync />
+      <LoudnessSync />
       <AccountDrawer />
       <AlexMessageHost />
     </>

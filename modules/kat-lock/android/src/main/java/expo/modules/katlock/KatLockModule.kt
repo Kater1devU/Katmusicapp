@@ -143,6 +143,18 @@ class KatLockModule : Module() {
       Unit
     }
 
+    Function("setWidgetStyle") { style: String ->
+      val ctx = context()?.applicationContext
+      if (ctx != null) {
+        val prefs = ctx.getSharedPreferences("kat_widget", Context.MODE_PRIVATE)
+        if (prefs.getString("style", "") != style) {
+          prefs.edit().putString("style", style).apply()
+          refreshWidget(ctx)
+        }
+      }
+      Unit
+    }
+
     Function("setWidgetTrack") { title: String, artist: String, cover: String ->
       val ctx = context()?.applicationContext
       if (ctx != null) {

@@ -1,6 +1,7 @@
 import './polyfills';
 import { Innertube, Platform } from 'youtubei.js';
 import { log as note } from '../data/applog';
+import { cacheGet, cacheSet } from '../data/db';
 
 export interface Song {
   id: string;
@@ -255,6 +256,37 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
   }
 }
 
+// How loud each song is, from YouTube (loudnessDb: above 0 = louder than YouTube's level). Kept on the phone so a
+// downloaded song played offline is evened out too. Used by "Even out loudness" (src/player/loudness.ts)
+let loudMap: Record<string, number> | null = null;
+function loudAll(): Record<string, number> {
+  if (!loudMap) {
+    try {
+      loudMap = cacheGet<Record<string, number>>('loudness')?.value ?? {};
+    } catch {
+      loudMap = {};
+    }
+  }
+  return loudMap;
+}
+let loudSave: ReturnType<typeof setTimeout> | null = null;
+export function loudnessOf(videoId: string): number | undefined {
+  return loudAll()[videoId];
+}
+function rememberLoudness(videoId: string, db: unknown) {
+  if (typeof db !== 'number' || !isFinite(db)) return;
+  const loud = loudAll();
+  loud[videoId] = Math.round(db * 10) / 10;
+  if (loudSave) clearTimeout(loudSave);
+  loudSave = setTimeout(() => {
+    const ids = Object.keys(loud);
+    if (ids.length > 3000) ids.slice(0, ids.length - 3000).forEach((k) => delete loud[k]);
+    try {
+      cacheSet('loudness', loud);
+    } catch {}
+  }, 3000);
+}
+
 async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<AudioInfo> {
   // First session on a slow Android phone can take 15 s to analyse the player (log OPPO CPH1911, 29/11): allow 45 s then
   const [yt] = await Promise.all([withTimeout(getSession(log), sessionReady ? 15000 : 45000, 'tạo phiên'), loadPreferredClient()]);
@@ -287,6 +319,7 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
       );
       const url = format.url;
       if (!url) throw new Error('không có url');
+      rememberLoudness(videoId, (format as { loudness_db?: number }).loudness_db);
       // Kiểm tra link có tải được không (lấy 2 byte đầu). Link treo thì bỏ sau vài giây
       const ctrl = new AbortController();
       const probe = await withTimeout(
