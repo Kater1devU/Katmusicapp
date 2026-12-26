@@ -6,6 +6,7 @@ import { MiniAnchor, Position } from '../theme/types';
 import { audio, musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { sleepBlocksCrossfade, sleepTick } from './sleepTimer';
 import { bigThumb } from '../components/Cover';
+import { pushWidget } from './widget';
 import { getLikedIds, PlayContext, recordPlay, setLastPlaySecs, setLiked as saveLiked } from '../data/db';
 import { localUri } from '../data/downloads';
 import { Image as ExpoImage } from 'expo-image';
@@ -252,6 +253,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     flog(`tải bài: ${t.title}${t.artist ? ` — ${t.artist}` : ''}`, 'music');
     loadStartedAt.current = Date.now();
     pausedAt.current = null; // a new song never inherits where another one was paused
+    pushWidget(t); // the home screen widget: at once, not through React (held back in the background)
     try {
       // First song while the YouTube player is not analysed yet: the analysis can block the app for 10-15 s on Android.
       // Tell the user first and give the toast a moment to show before the JS thread gets busy (30/11)
@@ -1024,6 +1026,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setDuration(t.duration);
       if (t.thumb) ExpoImage.prefetch(bigThumb(t.thumb, 1200), 'memory-disk').catch(() => {});
       audio().showNowPlaying(nowPlayingMeta(t));
+      pushWidget(t);
       recordPlay({ ...t, duration: t.duration }, t.ctx);
       // Queue the next two songs right now, without waiting for a re-render (normal order only; shuffle and offline
       // mode are left to the effect, which picks those songs)

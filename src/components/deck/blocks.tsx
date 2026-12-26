@@ -133,7 +133,7 @@ export function useLoop(ms: number, run: boolean) {
   return v;
 }
 
-function Float({ t, offset, x, size, color }: { t: SharedValue<number>; offset: number; x: number; size: number; color: string }) {
+export function Float({ t, offset, x, size, color }: { t: SharedValue<number>; offset: number; x: number; size: number; color: string }) {
   const style = useAnimatedStyle(() => {
     const u = (t.value + offset) % 1;
     return { opacity: u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85, transform: [{ translateX: Math.sin(u * 7 + offset * 9) * 10 }, { translateY: -u * 92 }] };

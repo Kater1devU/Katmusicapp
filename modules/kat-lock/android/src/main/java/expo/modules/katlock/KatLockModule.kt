@@ -62,6 +62,8 @@ class KatLockModule : Module() {
     if (ids.isEmpty()) return
     val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(widget)
     intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+    // not to be queued behind the phone's background work: a button was just pressed on the widget
+    intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
     ctx.sendBroadcast(intent)
   }
 
@@ -81,8 +83,12 @@ class KatLockModule : Module() {
       paint.shader = BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
       Canvas(out).drawRoundRect(RectF(0f, 0f, 192f, 192f), 30f, 30f, paint)
       val file = File(ctx.filesDir, "kat_widget_cover.png")
-      val part = File(ctx.filesDir, "kat_widget_cover.part")
+      val part = File(ctx.filesDir, "kat_widget_cover.${url.hashCode()}.part")
       FileOutputStream(part).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+      if (url != coverUrl) { // another song has come meanwhile: its own cover is on the way
+        part.delete()
+        return true
+      }
       return part.renameTo(file)
     } catch (e: Exception) {
       return false
@@ -166,7 +172,11 @@ class KatLockModule : Module() {
           thread {
             val file = File(ctx.filesDir, "kat_widget_cover.png")
             val ok = cover.isNotEmpty() && saveCover(ctx, cover)
-            if (!ok) file.delete()
+            if (!ok && cover == coverUrl) {
+              file.delete()
+              coverUrl = null // try again with the next update
+              refreshWidget(ctx)
+            }
             if (cover == coverUrl) refreshWidget(ctx)
           }
         }

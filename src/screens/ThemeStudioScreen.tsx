@@ -3,7 +3,7 @@ import React, { useRef, useState } from 'react';
 import { FrostFill } from '../components/kit/FrostFill';
 import { hasLiquidGlass } from '../components/Glass';
 import { GLASS_MATERIALS, GLASS_TYPES, type LensMaterial } from '../components/glass/materials';
-import { ActivityIndicator, Alert, GestureResponderEvent, Image as RNImage, Pressable, ScrollView, StyleSheet, useColorScheme, View, Platform } from 'react-native';
+import { ActivityIndicator, Alert, GestureResponderEvent, ScrollView, StyleSheet, useColorScheme, View, Platform } from 'react-native';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import { systemPreset, themeUsesCover, useTheme } from '../theme/ThemeProvider';
@@ -132,7 +132,7 @@ function MediaTile({ kind, selected, size, uri, busy, onPress }: { kind: 'image'
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
-  const { theme, setCartoon, setDotDark, setMinimalDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed, setBlocksSunset, setBlocksScene } = useTheme();
+  const { theme, setCartoon, setDotDark, setMinimalDark, setMaterial, setAccent, setBackground, setGlassBlur, setGlassMaterial, setGlassLens, setGlassRim, setGlassCards, setGlassCardLook, setButtonShape, setGlassNeon, setAmbient, setMeteorLevel, setSmokeTone, setSmokeSpeed, setBlocksSunset } = useTheme();
   const { changePreset } = useThemeTransition();
   const scheme = useColorScheme();
   const t = useT();
@@ -353,10 +353,6 @@ export function ThemeStudioScreen() {
           )}
           {theme.preset === 'blocks' && (
             <>
-              <View style={styles.block}>
-                <Text style={[styles.label, { color: text }]}>{t('blocks.sceneTitle')}</Text>
-                <ScenePicker value={theme.effects.blocksScene ?? 'cabin'} onPick={setBlocksScene} />
-              </View>
               {(theme.effects.blocksScene ?? 'cabin') === 'cabin' && <Row title={t('studio.blocksSunset')} right={<Toggle value={theme.effects.blocksSunset ?? false} onChange={setBlocksSunset} />} />}
               <WeatherCity />
             </>
@@ -726,29 +722,3 @@ function PopPane() {
   );
 }
 
-// Blocks → Scene: the four pictures side by side; the one in use has a ring
-const SCENE_THUMBS = {
-  cabin: require('../../assets/themes/blocks-dark.webp'),
-  cave: require('../../assets/themes/blocks-cave.webp'),
-  snow: require('../../assets/themes/blocks-snow.webp'),
-  sakura: require('../../assets/themes/blocks-sakura.webp'),
-} as const;
-function ScenePicker({ value, onPick }: { value: keyof typeof SCENE_THUMBS; onPick: (v: keyof typeof SCENE_THUMBS) => void }) {
-  const { theme } = useTheme();
-  const t = useT();
-  return (
-    <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-      {(Object.keys(SCENE_THUMBS) as (keyof typeof SCENE_THUMBS)[]).map((k) => {
-        const on = value === k;
-        return (
-          <Pressable key={k} onPress={() => onPick(k)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t(`blocks.scene.${k}` as never)} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-            <View style={{ width: '100%', aspectRatio: 0.56, borderRadius: 12, overflow: 'hidden', borderWidth: on ? 2.5 : StyleSheet.hairlineWidth, borderColor: on ? theme.colors.accent : theme.colors.border }}>
-              <RNImage source={SCENE_THUMBS[k]} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
-            </View>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on ? theme.colors.text : theme.colors.textSecondary, fontSize: 12, fontWeight: on ? '800' : '600' }}>{t(`blocks.scene.${k}` as never)}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}

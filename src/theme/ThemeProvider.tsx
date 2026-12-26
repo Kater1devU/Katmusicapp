@@ -130,7 +130,9 @@ function migrate(saved: unknown): unknown {
   return anchor ? { ...saved, miniPlayer: { ...mp, anchor } } : saved;
 }
 
-const LOOKS: readonly PlayerLook[] = ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal'];
+const LOOKS: readonly PlayerLook[] = ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal', 'cart', 'disco', 'chest'];
+// the block players: one picked by hand stays when the Blocks theme is put on or its scene changes
+const BLOCK_LOOKS: readonly PlayerLook[] = ['fireplace', 'cart', 'disco', 'chest'];
 const isLook = (v: unknown): v is PlayerLook => LOOKS.includes(v as PlayerLook);
 
 // Cartoon is the Christmas style: putting it on opens the songs in the fireplace room (Lab, upright). Taking it off gives
@@ -140,7 +142,7 @@ function playerFor(t: Theme, style: Theme['style']): Theme['player'] {
   let p = t.player;
   const room = t.preset === 'blocks' && p.look === 'fireplace';
   if (t.style === 'glass' && style !== 'glass' && room) p = { ...p, look: p.before && p.before !== 'fireplace' ? p.before : 'classic' };
-  if (t.style !== 'glass' && style === 'glass' && t.preset === 'blocks' && p.look !== 'fireplace') return { ...p, before: p.look ?? 'classic', look: 'fireplace' };
+  if (t.style !== 'glass' && style === 'glass' && t.preset === 'blocks' && !BLOCK_LOOKS.includes(p.look ?? 'classic')) return { ...p, before: p.look ?? 'classic', look: 'fireplace' };
   if (style === 'cartoon' && t.style !== 'cartoon') return { ...p, before: p.look === 'minimal' && t.style === 'minimal' ? p.before ?? 'frame' : p.look ?? 'classic', look: 'fireplace' };
   // Minimal comes with its own player the same way
   const back = (p.look === 'fireplace' && t.style === 'cartoon') || (p.look === 'minimal' && t.style === 'minimal') ? (p.before && p.before !== p.look ? p.before : 'frame') : p.look;
@@ -307,7 +309,6 @@ interface ThemeContextValue {
   setGlassNeon: (c: string) => void; // màu đèn neon ('' = màu nhấn theme)
   setStyle: (s: Theme['style']) => void; // Glass or Pop
   setBlocksTheme: (scene?: BlocksScene) => void; // the Blocks cards on the shelf: Glass + Blocks colours + the block room
-  setBlocksScene: (scene: BlocksScene) => void; // Theme Studio → Blocks: the picture behind the app
   setPop: (patch: Partial<PopSettings>) => void; // Pop theme / look options
   setDotDark: (dark: boolean) => void; // Dot: light or dark
   setMinimalDark: (dark: boolean) => void;
@@ -502,14 +503,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         appLog('ui', `style → ${style}`);
         setThemeState((t) => derive({ ...t, style, player: playerFor(t, style) }));
       },
-      setBlocksScene: (scene) => setThemeState((t) => derive({ ...t, effects: { ...t.effects, blocksScene: scene } })),
       setBlocksTheme: (scene) => {
         appLog('ui', `style → blocks${scene ? ` (${scene})` : ''}`);
         setThemeState((t0) => {
           const t = scene ? { ...t0, effects: { ...t0.effects, blocksScene: scene } } : t0;
           const glass = { ...t, style: 'glass' as const, player: playerFor(t, 'glass') };
           const p = glass.player;
-          const player = { ...p, before: p.look === 'fireplace' ? p.before ?? 'classic' : p.look ?? 'classic', look: 'fireplace' as const };
+          const player = p.look && p.look !== 'fireplace' && BLOCK_LOOKS.includes(p.look) ? p : { ...p, before: p.look === 'fireplace' ? p.before ?? 'classic' : p.look ?? 'classic', look: 'fireplace' as const };
           return derive({ ...glass, preset: 'blocks', followSystem: false, player });
         });
       },

@@ -16,8 +16,7 @@ import { useLyrics } from '../music/lyrics';
 import { getLiveRate } from '../player/fxEngine';
 import { playClock, usePlayerPick } from '../player/PlayerProvider';
 import { katLock, useLockDisc } from '../player/lockDisc';
-import { getMinutesToday } from '../data/db';
-import { getStreak } from '../data/streak';
+import { pushWidget, setWidgetWords } from '../player/widget';
 import { useProgress } from '../player/PlayerProvider';
 import { useTheme } from '../theme/ThemeProvider';
 import { BLOCK_WOOD, JukeboxPage, KeyBack, KeyIcon, NightSky, bevel, useLoop, type KeyId } from '../components/deck/blocks';
@@ -86,13 +85,8 @@ export function LockDisc() {
   );
 }
 
-// the playing song goes to the home screen widget, with today's listening time and the streak under the artist
-function todayLine(t: ReturnType<typeof useT>) {
-  const m = getMinutesToday();
-  const s = getStreak().current;
-  const time = m < 60 ? t('widget.min', { n: m }) : t('widget.hm', { h: Math.floor(m / 60), m: two(m % 60) });
-  return `${t('widget.today', { time })}${s >= 2 ? ` · 🔥${s}` : ''}`;
-}
+// the widget's look, and its minutes every 5 minutes while Kat is open. A new song goes there straight from the player
+// (player/widget.ts), which also works in the background
 export function WidgetSync() {
   const t = useT();
   const { theme } = useTheme();
@@ -109,16 +103,9 @@ export function WidgetSync() {
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
-    if (!katLock?.setWidgetTrack || !track?.id || track.id === 'none') return;
-    const id = setTimeout(() => {
-      try {
-        const cover = track.thumb ? thumbCandidates(track.thumb, 300)[0] ?? track.thumb : '';
-        const line = [track.artist, todayLine(t)].filter(Boolean).join(' · ');
-        katLock?.setWidgetTrack?.(track.title ?? '', line, cover);
-      } catch {}
-    }, 500);
-    return () => clearTimeout(id);
-  }, [track?.id, track?.title, track?.artist, track?.thumb, tick, t]);
+    setWidgetWords(t);
+    pushWidget(track);
+  }, [track?.id, track?.title, track?.artist, track?.thumb, tick, t]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 

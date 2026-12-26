@@ -4,8 +4,8 @@ import { IS_LAB } from '../data/variant';
 import type { PlayerLook } from '../theme/types';
 
 export const PLAYER_LOOKS: readonly PlayerLook[] = IS_LAB
-  ? ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal']
-  : ['classic', 'vinyl', 'fireplace', 'frame', 'minimal'];
+  ? ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal', 'cart', 'disco', 'chest']
+  : ['classic', 'vinyl', 'fireplace', 'cart', 'disco', 'chest', 'frame', 'minimal'];
 export const LOOK_NAME = {
   classic: 'settings.playerClassic',
   vinyl: 'settings.playerVinyl',
@@ -14,6 +14,9 @@ export const LOOK_NAME = {
   fireplace: 'settings.playerFireplace',
   frame: 'settings.playerFrame',
   minimal: 'settings.playerMinimal',
+  cart: 'settings.playerCart',
+  disco: 'settings.playerDisco',
+  chest: 'settings.playerChest',
 } as const;
 // Looks with a sideways layout of their own. With any other one the player keeps the phone upright
 const SIDEWAYS: readonly PlayerLook[] = ['classic', 'vinyl', 'frame', 'minimal'];

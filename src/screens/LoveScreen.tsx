@@ -202,5 +202,5 @@ const styles = StyleSheet.create({
   section: { fontSize: 17, fontWeight: '800', marginTop: 8, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 },
   input: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15 },
-  btn: { height: 46, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  btn: { height: 46, borderRadius: 23, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 });

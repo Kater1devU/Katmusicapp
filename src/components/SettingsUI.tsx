@@ -167,7 +167,7 @@ export function Toggle({ value, onChange }: { value: boolean; onChange: (v: bool
       value={value}
       onValueChange={onChange}
       trackColor={{ true: pop ? POP_ACCENTS.mint : theme.colors.accent, false: theme.colors.switchOff }}
-      thumbColor={pop ? '#111111' : undefined}
+      thumbColor={pop ? '#111111' : '#FFFFFF'}
       ios_backgroundColor={theme.colors.switchOff}
     />
   );

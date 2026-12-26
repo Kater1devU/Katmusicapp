@@ -11,6 +11,7 @@ export const DISPLAY_FONT = 'ZyxDisplay';
 export const CONDENSED_FONT = 'ZyxCondensed';
 // Hand-drawn face of the Beach player (21/12): Itim Regular as published (SIL OFL 1.1, licence in
 // assets/fonts/OFL-Itim.txt), under our own name. Has Vietnamese.
+export const PIXEL_FONT = 'KatPixel';
 export const HAND_FONT = 'ZyxHand';
 
 let ready = false;
@@ -50,6 +51,8 @@ export function loadFonts() {
     // Cartoon (22/12): Nunito (SIL OFL 1.1, licence in assets/fonts/OFL-Nunito.txt) at weights 700 and 900
     'ZyxToon-Bold': require('../../assets/fonts/ZyxToon-Bold.ttf'),
     'ZyxToon-Black': require('../../assets/fonts/ZyxToon-Black.ttf'),
+    // the block players: VT323 (SIL OFL 1.1, licence in assets/fonts/OFL-KatPixel.txt), a pixel face with Vietnamese
+    [PIXEL_FONT]: require('../../assets/fonts/KatPixel.ttf'),
   })
     .then(() => {
       ready = true;
