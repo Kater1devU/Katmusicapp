@@ -7,7 +7,7 @@
 // If the phone still cannot keep up (fullClock's usePlain), the sheet is shown as an ordinary picture, pose by pose.
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Canvas, Fill, ImageShader, Shader, Skia, useImage, type SkImage } from '@shopify/react-native-skia';
+import { Canvas, ImageShader, Rect, Shader, Skia, useImage, type SkImage } from '@shopify/react-native-skia';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { usePlain } from '../player/fullClock';
@@ -82,29 +82,51 @@ export function PlainSprite({ sheet, cols, frames, width, height, clock }: Omit<
 }
 
 type Size = { w: number; h: number };
-// an image of the app as a GPU texture, made once; null size until it is there
-function useGpuImage(source: number) {
+// Unpacking a big picture takes a tenth of a second or more: one at a time, with room for taps in between
+let queue: Promise<void> = Promise.resolve();
+const inTurn = (job: () => void) => {
+  queue = queue.then(() => new Promise<void>((done) => setTimeout(() => {
+    try {
+      job();
+    } catch {}
+    done();
+  }, 60)));
+};
+// a picture (of the app, or at an address) as a GPU texture, made once; null size until it is there
+export function useGpuImage(source: number | string | null, onError?: () => void) {
   const tex = useSharedValue<SkImage | null>(null);
   const [size, setSize] = useState<Size | null>(null);
-  const packed = useImage(source);
+  const packed = useImage(source, onError);
   useEffect(() => {
     if (!packed) return;
-    const raster = packed.makeNonTextureImage(); // unpacked here, not while drawing
-    if (!raster) return;
-    const w = raster.width();
-    const h = raster.height();
-    scheduleOnUI(() => {
-      'worklet';
-      const surface = Skia.Surface.MakeOffscreen(w, h);
-      if (!surface) return;
-      surface.getCanvas().drawImage(raster, 0, 0);
-      surface.flush();
-      tex.value = surface.makeImageSnapshot();
-      surface.dispose();
-      raster.dispose();
-      scheduleOnRN(setSize, { w, h });
+    let gone = false;
+    inTurn(() => {
+      if (gone) return;
+      const raster = packed.makeNonTextureImage(); // unpacked here, not while drawing
+      if (!raster) return;
+      const w = raster.width();
+      const h = raster.height();
+      scheduleOnUI(() => {
+        'worklet';
+        const old = tex.value;
+        const surface = Skia.Surface.MakeOffscreen(w, h);
+        if (surface) {
+          surface.getCanvas().drawImage(raster, 0, 0);
+          surface.flush();
+          tex.value = surface.makeImageSnapshot();
+          surface.dispose();
+          raster.dispose();
+        } else tex.value = raster; // no room on the GPU: the unpacked picture will do
+        old?.dispose();
+        scheduleOnRN(setSize, { w, h });
+      });
     });
     return () => {
+      gone = true;
+    };
+  }, [packed, tex]);
+  useEffect(
+    () => () => {
       // give the GPU memory back, once the canvas that used it is gone
       setTimeout(
         () =>
@@ -116,31 +138,41 @@ function useGpuImage(source: number) {
           }),
         600
       );
-    };
-  }, [packed, tex]);
+    },
+    [tex]
+  );
   return { tex, size };
 }
+export type GpuImage = ReturnType<typeof useGpuImage>;
 
-function GpuSprite({ sheet, motion, cell, cols, frames, reach, width, height, clock }: Props) {
-  const img = useGpuImage(sheet);
-  const mot = useGpuImage(motion);
+// a sprite inside somebody else's canvas; draws nothing until its pictures are there
+export function SpriteRect({ sheet, motion, cols, frames, reach, cell, width, height, clock }: Omit<Props, 'sheet' | 'motion'> & { sheet: GpuImage; motion: GpuImage }) {
   const [cw, ch] = cell;
-  const mw = mot.size ? mot.size.w / cols : 1;
-  const mh = mot.size ? mot.size.h / Math.ceil(frames / cols) : 1;
+  const mw = motion.size ? motion.size.w / cols : 1;
+  const mh = motion.size ? motion.size.h / Math.ceil(frames / cols) : 1;
   const uniforms = useDerivedValue(() => {
     const { f, a } = poseAt(clock.value, frames);
     return { cell: [cw, ch], mcell: [mw, mh], scale: [cw / width, ch / height], reach, cols, f, a };
   }, [cw, ch, mw, mh, width, height, reach, cols, frames]);
+  if (!sheet.size || !motion.size || !EFFECT) return null;
+  return (
+    <Rect x={0} y={0} width={width} height={height}>
+      <Shader source={EFFECT} uniforms={uniforms}>
+        <ImageShader image={sheet.tex} fit="none" rect={{ x: 0, y: 0, width: sheet.size.w, height: sheet.size.h }} />
+        <ImageShader image={motion.tex} fit="none" rect={{ x: 0, y: 0, width: motion.size.w, height: motion.size.h }} />
+      </Shader>
+    </Rect>
+  );
+}
+
+function GpuSprite({ sheet, motion, width, height, ...p }: Props) {
+  const img = useGpuImage(sheet);
+  const mot = useGpuImage(motion);
   if (!img.size || !mot.size) return null;
   return (
     <View pointerEvents="none" style={{ width, height }}>
       <Canvas style={StyleSheet.absoluteFill}>
-        <Fill>
-          <Shader source={EFFECT!} uniforms={uniforms}>
-            <ImageShader image={img.tex} fit="none" rect={{ x: 0, y: 0, width: img.size.w, height: img.size.h }} />
-            <ImageShader image={mot.tex} fit="none" rect={{ x: 0, y: 0, width: mot.size.w, height: mot.size.h }} />
-          </Shader>
-        </Fill>
+        <SpriteRect sheet={img} motion={mot} width={width} height={height} {...p} />
       </Canvas>
     </View>
   );

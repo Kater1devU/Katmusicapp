@@ -16,6 +16,7 @@ const setShown = (v: boolean) => {
 export const openAudioMode = () => setShown(true);
 const useShown = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => shown);
 const closed = () => setShown(false);
+export const closeAudioMode = closed;
 
 export function AudioModeHost() {
   const open = useShown();

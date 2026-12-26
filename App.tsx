@@ -34,6 +34,7 @@ import { GenreScreen } from './src/screens/GenreScreen';
 import { SectionScreen } from './src/screens/SectionScreen';
 import { AudioModeHost } from './src/components/AudioModeSheet';
 import { LockDisc, WidgetSync } from './src/screens/LockDisc';
+import { freshScreen } from './src/nav/freshScreen';
 import { LoudnessSync } from './src/player/loudness';
 import { useCoverAccent } from './src/player/lockDisc';
 import { WrapHost } from './src/screens/WrapScreen';
@@ -987,6 +988,7 @@ function ShakeToSkip() {
 }
 
 export default function App() {
+  useState(freshScreen); // once per build of the screen, before anything below renders
   return (
     <GestureHandlerRootView style={{ flex: 1 }} {...rootTouch}>
       <SafeAreaProvider>

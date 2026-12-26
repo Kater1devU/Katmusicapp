@@ -124,6 +124,12 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   useEffect(() => {
     fireSV.value = fire ? 1 : 0;
   }, [fire, fireSV]);
+  // players that draw on a GPU canvas: such a canvas can show through opacity 0, so it is taken out while closed
+  const gpu = theme.player.look === 'cart' || theme.player.look === 'disco' || theme.player.look === 'chest';
+  const gpuSV = useSharedValue(gpu ? 1 : 0);
+  useEffect(() => {
+    gpuSV.value = gpu ? 1 : 0;
+  }, [gpu, gpuSV]);
   const [mounted, setMountedState] = useState(open);
   const mountedRef = useRef(open);
   const openRef = useRef(open);
@@ -416,7 +422,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   // Bong bóng thì chỉ hiện lại khi JS báo (onClosed) → giấu sớm ở đây là hở một nhịp không có gì (bong bóng nháy)
   const rootVis = useAnimatedStyle(() => {
     // the block / Christmas player draws on Skia canvases, which can show through opacity 0: take it out while closed
-    if ((playerShotHide.value || fireSV.value) && p.value < 0.003) return { opacity: 0, display: 'none' as const };
+    if ((playerShotHide.value || fireSV.value || gpuSV.value) && p.value < 0.003) return { opacity: 0, display: 'none' as const };
     if (fadeSV.value && sized.value) return { opacity: interpolate(p.value, [0.003, FADE_LAND], [0, 1], 'clamp'), display: 'flex' as const };
     return { opacity: (sized.value || !liveSV.value) && p.value < 0.003 ? 0 : 1, display: 'flex' as const };
   });

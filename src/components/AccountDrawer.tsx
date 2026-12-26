@@ -74,6 +74,10 @@ function Sweep({ width }: { width: number }) {
 // corners rounded; the panel follows its edge. drawerShift = how far the app is pushed, in points (UI thread).
 const drawerShift = makeMutable(0);
 const drawerDim = makeMutable(0); // 0..1, how dark the pushed app is
+export const resetDrawer = () => {
+  drawerShift.set(0);
+  drawerDim.set(0);
+};
 const pushSubs = new Set<(on: boolean) => void>();
 // Shape (20/12, second pass): the app (screen A) keeps its rounded right corners while pushed, and the panel (screen
 // B) hugs that curve. So the panel's SURFACE is drawn here, behind the app, across the whole screen: the app's round

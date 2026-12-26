@@ -3,20 +3,18 @@
 //          The day passes with the song: morning when it starts, sunset, night at its end. Tap the cart: it hops
 //   disco  a music hall: the cover turns on a big record, the two of them dance, the floor lights up on the beat
 //   chest  an open chest: the next songs are items (tap one to play it), the volume is ten hearts, the time an XP bar
-// Everything that moves is an ordinary picture moved on the UI thread; nothing here is redrawn by a full-screen shader.
+// What moves is drawn by one GPU canvas per player (BlockScenes.tsx); the views on top stand still.
 // All of it stands still while the song is paused, so a paused player costs nothing.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StatusBar, StyleSheet, View, type TextStyle, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, FadeIn, FadeInDown, FadeInUp, FadeOut, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SmartImage } from '../components/Cover';
-import { bevel, Float, useLoop } from '../components/deck/blocks';
+import { bevel } from '../components/deck/blocks';
 import { hapticSnap, hapticTick } from '../components/haptics';
 import { LyricsView } from '../components/LyricsView';
-import { PlainSprite } from '../components/MotionSprite';
 import { CloseZone, usePlayerTransition } from '../components/PlayerTransition';
 import { QueueSheet } from '../components/QueueSheet';
 import { useScreenSize } from '../components/ScreenSize';
@@ -35,10 +33,10 @@ import { blocksPicture } from '../theme/effects/blocks';
 import { PIXEL_FONT, useFontsReady } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import { CART, DANCE, DISCO, STRIP } from './blockPlayersData';
+import { CartScene, DancersBox, DiscoScene } from './BlockScenes';
 
 const A = {
   disc: require('../../assets/players/disc.webp'),
-  beam: require('../../assets/players/beam.webp'),
   stone: require('../../assets/art/key_skip.webp'),
   grass: require('../../assets/art/key_play.webp'),
   planks: require('../../assets/art/planks.webp'),
@@ -213,16 +211,12 @@ const TimeBar = React.memo(function TimeBar({ width, duration, onSeek, fill, dar
   const [held, setHeld] = useState(-1);
   const v = useSharedValue(0);
   const share = duration > 0 ? Math.min(1, Math.max(0, at / duration)) : 0;
-  const from = useRef(share);
   useEffect(() => {
     if (held >= 0) return;
-    // half a second passes smoothly, a jump goes there at once
-    v.value = Math.abs(share - from.current) < 0.02 && share > from.current ? withTiming(share, { duration: 480, easing: Easing.linear }) : share;
-    from.current = share;
+    v.value = share;
   }, [share, held, v]);
   const drop = (x: number) => {
     onSeek(x * duration);
-    from.current = x;
     setTimeout(() => setHeld(-1), 450); // the player's clock needs a moment, or the bar flicks back
   };
   const to = (x: number) => {
@@ -339,67 +333,29 @@ function CoverBox({ k, size, style }: { k: Common; size: number; style?: ViewSty
 }
 
 // ================================================================ the mine cart
-const STARS = Array.from({ length: 34 }, (_, i) => [((i * 197) % 389) / 389, ((i * 83) % 211) / 211, i % 5 === 0 ? 4 : i % 2 ? 2 : 3]);
-const ramp = (x: number, a: number, b: number) => {
-  'worklet';
-  const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return u * u * (3 - 2 * u);
-};
-// how dark, and how red, the sky is at a point of the song
-const nightAt = (s: number) => {
-  'worklet';
-  return Math.max(1 - ramp(s, 0, 0.07), ramp(s, 0.68, 0.86));
-};
-const duskAt = (s: number) => {
-  'worklet';
-  return Math.max(ramp(s, 0, 0.05) * (1 - ramp(s, 0.07, 0.18)), ramp(s, 0.55, 0.7) * (1 - ramp(s, 0.78, 0.9)));
-};
-
 export function CartNowPlaying({ onClose }: { onClose: () => void }) {
   const k = useBlockPlayer();
   const { W, H, insets, clock } = k;
-  const share = useShare(k);
+  const share = useSharedValue(k.duration > 0 && !k.idle ? 0 : 0.3);
 
   // the picture's scale: 36 blocks of STRIP.w pixels; wide enough for the width, tall enough to reach the bottom
   const u = Math.max(W / 1170, H / 2574);
   const railY = Math.round(H * 0.585);
   const top = railY - STRIP.rail * u;
-  const sw = STRIP.w * u;
-  const fw = STRIP.farW * u;
-  const farTop = railY - (STRIP.farH * u * 1.02) - 60 * u;
-  // px per second: near things rush by, the mountains creep
-  const near = useAnimatedStyle(() => ({ transform: [{ translateX: -(((clock.value / 1000) * 330 * u) % sw) }] }));
-  const far = useAnimatedStyle(() => ({ transform: [{ translateX: -(((clock.value / 1000) * 34 * u) % fw) }] }));
-  const cloudA = useAnimatedStyle(() => ({ transform: [{ translateX: W - (((clock.value / 1000) * 11 + 40) % (W + 190)) }] }));
-  const cloudB = useAnimatedStyle(() => ({ transform: [{ translateX: W - (((clock.value / 1000) * 7 + W * 0.7) % (W + 130)) }] }));
-  const night = useAnimatedStyle(() => ({ opacity: nightAt(share.value) }));
-  const day = useAnimatedStyle(() => ({ opacity: 1 - 0.75 * nightAt(share.value) }));
-  const dusk = useAnimatedStyle(() => ({ opacity: duskAt(share.value) }));
-  const duskOver = useAnimatedStyle(() => ({ opacity: 0.2 * duskAt(share.value) }));
-  // sun and moon go over in an arc
-  const arc = (a: number, b: number) => () => {
-    'worklet';
-    const v = (share.value - a) / (b - a);
-    const s = Math.min(1.1, Math.max(-0.1, v));
-    return { transform: [{ translateX: s * (W + 60) - 60 }, { translateY: insets.top + 24 + (2 * s - 1) * (2 * s - 1) * H * 0.3 }] };
-  };
-  const sun = useAnimatedStyle(arc(0, 0.76));
-  const moon = useAnimatedStyle(arc(0.7, 1.35));
-
-  // the cart: a knock at every rail joint, a hop when tapped
+  const farTop = railY - STRIP.farH * u * 1.02 - 60 * u;
   const hop = useSharedValue(0);
   const cs = CART.w * u;
-  const cart = useAnimatedStyle(() => {
-    const t = clock.value / 1000;
-    const joint = Math.pow(Math.abs(Math.sin(t * 5.2)), 14);
-    return { transform: [{ translateY: -joint * 2.2 - hop.value }, { rotate: `${Math.sin(t * 2.6) * 0.7 - hop.value * 0.1}deg` }] };
-  });
   const jump = () => {
     hapticSnap();
     hop.value = withSequence(withTiming(52, { duration: 240, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 230, easing: Easing.in(Easing.quad) }), withTiming(7, { duration: 80 }), withTiming(0, { duration: 90 }));
   };
-  const swing = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(clock.value / 1100) * 1.3}deg` }] }));
-  const v = k.love ? CART.love : CART.solo;
+  // the sign swings when a new song comes, then hangs still: letters that move all the time cost the most of all
+  const push = useSharedValue(0);
+  useEffect(() => {
+    if (!k.live) return;
+    push.value = withSequence(withTiming(2.6, { duration: 170, easing: Easing.out(Easing.quad) }), withSpring(0, { mass: 1, damping: 2.4, stiffness: 42 }));
+  }, [k.track.id, k.live, push]);
+  const swing = useAnimatedStyle(() => ({ transform: [{ rotate: `${push.value}deg` }] }));
 
   // cover and name hang from the top, over the trees; the buttons lie in the rock
   const headY = insets.top + 6;
@@ -409,51 +365,23 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
   const under = railY + 34 * (H / 858);
   const low = H - Math.max(insets.bottom, 12) - 6;
   const s = Math.min(56, (low - under - 64) / 2.7);
+  const cartX = W * 0.5 - cs * 0.56;
+  const inset = insets.top;
+  const scene = useMemo(() => ({ W, H, u, rail: railY, top, farTop, cartX, cartTop, inset }), [W, H, u, railY, top, farTop, cartX, cartTop, inset]);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#1D1A2A', overflow: 'hidden' }}>
       {k.active ? <StatusBar barStyle="light-content" /> : null}
-      <LinearGradient colors={['#5AA6F0', '#A9D6FA', '#DCEFFB']} style={[StyleSheet.absoluteFill, { bottom: H - railY }]} />
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { bottom: H - railY }, dusk]}>
-        <LinearGradient colors={['#4A3E86', '#E0708A', '#FFB46A']} style={StyleSheet.absoluteFill} />
-      </Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { bottom: H - railY }, night]}>
-        <LinearGradient colors={['#0B1030', '#1A2152', '#33356E']} style={StyleSheet.absoluteFill} />
-        {STARS.map(([x, y, z], i) => <View key={i} style={{ position: 'absolute', left: x * W, top: y * H * 0.4, width: z, height: z, backgroundColor: i % 7 ? '#FFFFFF' : '#FFE9A8' }} />)}
-      </Animated.View>
-      <Animated.View pointerEvents="none" style={[styles.sun, sun]} />
-      <Animated.Image source={A.moon} style={[{ position: 'absolute', left: 0, top: 0, width: 50, height: 50 }, moon]} />
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, day]}>
-        <Animated.Image source={A.cloud} style={[{ position: 'absolute', left: 0, top: insets.top + 60, width: 180, height: 60, opacity: 0.9 }, cloudA]} />
-        <Animated.Image source={A.cloud} style={[{ position: 'absolute', left: 0, top: insets.top + 150, width: 120, height: 40, opacity: 0.8 }, cloudB]} />
-      </Animated.View>
-
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: farTop, width: fw * 2, height: STRIP.farH * u }, far]}>
-        <Pair a={STRIP.far} w={fw} h={STRIP.farH * u} />
-        <Animated.View style={[StyleSheet.absoluteFill, night]}><Pair a={STRIP.farNight} w={fw} h={STRIP.farH * u} /></Animated.View>
-      </Animated.View>
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top, width: sw * 2, height: STRIP.h * u }, near]}>
-        <Pair a={STRIP.day} w={sw} h={STRIP.h * u} />
-        <Animated.View style={[StyleSheet.absoluteFill, night]}><Pair a={STRIP.night} w={sw} h={STRIP.h * u} /></Animated.View>
-      </Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { bottom: H - railY - 40, backgroundColor: '#FF8A4A' }, duskOver]} />
-      <LinearGradient pointerEvents="none" colors={['rgba(20,12,26,0)', 'rgba(20,12,26,0.62)']} style={{ position: 'absolute', left: 0, right: 0, top: railY + 24, bottom: 0 }} />
+      <CartScene at={scene} clock={clock} share={share} hop={hop} love={k.love} />
 
       <CloseZone>
         <View collapsable={false} style={StyleSheet.absoluteFill} />
       </CloseZone>
 
-      <Animated.View style={[{ position: 'absolute', left: W * 0.5 - cs * 0.56, top: cartTop, width: cs, height: CART.h * u, transformOrigin: 'bottom' }, cart]}>
-        <Pressable onPress={jump} style={StyleSheet.absoluteFill}>
-          <PlainSprite sheet={v.day} cols={CART.cols} frames={CART.frames} width={cs} height={CART.h * u} clock={clock} />
-          <Animated.View style={[StyleSheet.absoluteFill, night]}>
-            <PlainSprite sheet={v.night} cols={CART.cols} frames={CART.frames} width={cs} height={CART.h * u} clock={clock} />
-          </Animated.View>
-        </Pressable>
-      </Animated.View>
+      <Pressable onPress={jump} style={{ position: 'absolute', left: cartX, top: cartTop, width: cs, height: cs }} />
 
       {/* the cover and the name hang on two ropes */}
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center', transformOrigin: 'top' }, swing]}>
+      <Animated.View pointerEvents="none" renderToHardwareTextureAndroid style={[{ position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center', transformOrigin: 'top' }, swing]}>
         <View style={{ height: roomTop, width: S * 0.6, borderLeftWidth: 4, borderRightWidth: 4, borderColor: '#6B4526' }} />
         <View style={[{ padding: 5, backgroundColor: '#8A5A34' }, bevel(false, '#C08A54', '#3A200F')]}>
           <CoverBox k={k} size={S} style={{ borderWidth: 3, borderColor: '#2A1A0E' }} />
@@ -469,6 +397,7 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
       </Animated.View>
       {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 20, right: 20, bottom: H - cartTop + 4 }} />}
 
+      <ShareFeed v={share} duration={k.idle ? 0 : k.duration} />
       <Head k={k} onClose={onClose} />
       <View style={{ position: 'absolute', left: 22, right: 22, top: under, height: low - under, justifyContent: 'space-between' }}>
         <TimeBar key={k.track.id} width={W - 44} duration={k.idle ? 0 : k.duration} onSeek={k.seekTo} fill="#FFC94A" dark="#3A2C22" />
@@ -480,62 +409,34 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
     </View>
   );
 }
-// one picture after itself: it repeats without a seam
-function Pair({ a, w, h }: { a: number; w: number; h: number }) {
-  return (
-    <>
-      <Image source={a} fadeDuration={0} style={{ position: 'absolute', left: 0, top: 0, width: w + 0.5, height: h }} />
-      <Image source={a} fadeDuration={0} style={{ position: 'absolute', left: w, top: 0, width: w + 0.5, height: h }} />
-    </>
-  );
-}
-// how far the song is, 0..1; a jump (seek, another song) is walked through quickly
-function useShare(k: Common) {
-  const v = useSharedValue(0);
+// how far the song is, 0..1; a jump (seek, another song) is walked through quickly. A piece of its own that draws nothing:
+// the time comes twice a second, and the player around it must not be redrawn with it
+const ShareFeed = React.memo(function ShareFeed({ v, duration }: { v: SharedValue<number>; duration: number }) {
   const last = useRef(0);
   const at = useProgress();
-  const s = k.duration > 0 && !k.idle ? Math.min(1, Math.max(0, at / k.duration)) : 0.3;
+  const s = duration > 0 ? Math.min(1, Math.max(0, at / duration)) : 0.3;
   useEffect(() => {
-    v.value = Math.abs(s - last.current) > 0.015 ? withTiming(s, { duration: 700 }) : s;
+    const far = Math.abs(s - last.current) > 0.015;
+    // the sky changes slowly: a step of half a percent is not seen, and between the steps nothing has to be done
+    if (!far && Math.abs(s - last.current) < 0.005) return;
+    v.value = far ? withTiming(s, { duration: 700 }) : s;
     last.current = s;
   }, [s, v]);
-  return v;
-}
+  return null;
+});
 
 // ================================================================ the dance floor
-const LIGHTS = ['#FF5AB4', '#5AD8FF', '#FFD24A', '#9A7BFF'];
-function Beam({ clock, x, H, color, phase, dim }: { clock: SharedValue<number>; x: number; H: number; color: string; phase: number; dim: SharedValue<number> }) {
-  const st = useAnimatedStyle(() => ({ opacity: 0.55 * dim.value, transform: [{ rotate: `${Math.sin(clock.value / 1300 + phase) * 24}deg` }] }));
-  return <Animated.Image source={A.beam} tintColor={color} resizeMode="stretch" style={[{ position: 'absolute', left: x - 110, top: -20, width: 220, height: H * 0.72, transformOrigin: 'top' }, st]} />;
-}
-const BEAT = 520; // ms
-function Tiles({ clock, i, dim, box }: { clock: SharedValue<number>; i: number; dim: SharedValue<number>; box: ViewStyle }) {
-  const st = useAnimatedStyle(() => {
-    const b = clock.value / BEAT;
-    const on = Math.floor(b) % DISCO.tiles.length === i;
-    return { opacity: (on ? 0.95 - 0.35 * (b % 1) : 0) * dim.value };
-  });
-  return <Animated.Image source={DISCO.tiles[i]} fadeDuration={0} style={[box as object, st]} />;
-}
-
 export function DiscoNowPlaying({ onClose }: { onClose: () => void }) {
   const k = useBlockPlayer();
   const { W, H, insets, clock } = k;
   const z = Math.max(W / DISCO.w, H / DISCO.h);
   const ox = (W - DISCO.w * z) / 2;
   const oy = (H - DISCO.h * z) / 2;
-  const box: ViewStyle = { position: 'absolute', left: ox, top: oy, width: DISCO.w * z, height: DISCO.h * z };
   // the lights go down while the song is paused
   const dim = useSharedValue(k.isPlaying ? 1 : 0.12);
   useEffect(() => {
     dim.value = withTiming(k.isPlaying ? 1 : 0.12, { duration: 700 });
   }, [k.isPlaying, dim]);
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${(clock.value / 1000) * 40}deg` }] }));
-  const pulse = useAnimatedStyle(() => {
-    const b = (clock.value / BEAT) % 1;
-    return { opacity: (0.35 + 0.4 * (1 - b)) * dim.value, transform: [{ scale: 1.02 + 0.07 * (1 - b) * dim.value }] };
-  });
-  const notes = useLoop(2800, k.isPlaying && k.live);
   const low = H - Math.max(insets.bottom, 12) - 6;
   const s = Math.min(54, H * 0.062);
   const ctl = 58 + s * 1.32 + s * 0.86 + 26;
@@ -546,34 +447,18 @@ export function DiscoNowPlaying({ onClose }: { onClose: () => void }) {
   const D = Math.round(Math.min(W * 0.56, H * 0.265));
   const discTop = insets.top + 34;
   const nameTop = discTop + D + 14;
-  const boxY = oy + DISCO.jukebox[1] * z;
+  const scene = useMemo(() => ({ W, H, z, ox, oy, D, discTop, feet, dw, dh }), [W, H, z, ox, oy, D, discTop, feet, dw, dh]);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#120C1C', overflow: 'hidden' }}>
       {k.active ? <StatusBar barStyle="light-content" /> : null}
-      <Image source={DISCO.room} fadeDuration={0} style={box as object} />
-      <Tiles clock={clock} i={0} dim={dim} box={box} />
-      <Tiles clock={clock} i={1} dim={dim} box={box} />
-      <Tiles clock={clock} i={2} dim={dim} box={box} />
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {LIGHTS.map((c, i) => <Beam key={c} clock={clock} x={W * (0.14 + i * 0.24)} H={H} color={c} phase={i * 1.7} dim={dim} />)}
-        {k.isPlaying && k.live && ([[-52, 0, 24, '#7BE08A'], [-20, 0.45, 19, '#FFD36B'], [16, 0.25, 21, '#6BC4FF'], [44, 0.7, 25, '#FF8AC8']] as const).map(([dx, off, size, c]) => (
-          <View key={dx} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: boxY + 74 }}><Float t={notes} offset={off} x={W / 2 + dx} size={size} color={c} /></View>
-        ))}
-      </View>
+      <DiscoScene at={scene} clock={clock} dim={dim} love={k.love} cover={k.track.thumb} />
       <CloseZone>
         <View collapsable={false} style={StyleSheet.absoluteFill} />
       </CloseZone>
 
       {/* the record */}
-      <Pressable onPress={k.togglePlay} accessibilityLabel={k.t(k.isPlaying ? 'halo.pause' : 'halo.play')} style={{ position: 'absolute', left: (W - D) / 2, top: discTop, width: D, height: D }}>
-        <Animated.View style={[{ position: 'absolute', left: -9, right: -9, top: -9, bottom: -9, borderRadius: D, borderWidth: 9, borderColor: '#FF7AC8' }, pulse]} />
-        <Animated.View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, spin]}>
-          <Image source={A.disc} fadeDuration={0} style={[StyleSheet.absoluteFill, { width: D, height: D }]} />
-          <CoverBox k={k} size={D * 0.47} style={{ borderRadius: D * 0.235 }} />
-          <View style={{ position: 'absolute', width: 14, height: 14, backgroundColor: '#1C1420', borderWidth: 3, borderColor: '#FFD24A' }} />
-        </Animated.View>
-      </Pressable>
+      <Pressable onPress={k.togglePlay} accessibilityLabel={k.t(k.isPlaying ? 'halo.pause' : 'halo.play')} style={{ position: 'absolute', left: (W - D) / 2, top: discTop, width: D, height: D }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 18, right: 18, top: nameTop, alignItems: 'center' }}>
         <View style={styles.neon}>
           <Px size={29} numberOfLines={1} shadow="#7A1E5A">{k.title}</Px>
@@ -582,15 +467,6 @@ export function DiscoNowPlaying({ onClose }: { onClose: () => void }) {
       </View>
       {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 22, right: 22, top: nameTop + 72 }} />}
 
-      {/* the dancers, each on a soft shadow */}
-      {(k.love ? ([['boy', 0.25], ['girl', 0.75]] as const) : ([['boy', 0.25]] as const)).map(([who, x]) => (
-        <View key={who} pointerEvents="none" style={{ position: 'absolute', left: W * x - dw / 2, top: feet - dh * DANCE.feet, width: dw, height: dh }}>
-          <View style={{ position: 'absolute', left: dw * 0.26, top: dh * DANCE.feet - 9, width: dw * 0.48, height: 14, borderRadius: 7, backgroundColor: 'rgba(0,0,0,0.4)' }} />
-          <PlainSprite sheet={DANCE[who]} cols={DANCE.cols} frames={DANCE.frames} width={dw} height={dh} clock={clock} />
-        </View>
-      ))}
-
-      <LinearGradient pointerEvents="none" colors={['rgba(18,10,28,0)', 'rgba(18,10,28,0.78)']} style={{ position: 'absolute', left: 0, right: 0, top: feet - 20, bottom: 0 }} />
       <Head k={k} onClose={onClose} />
       <View style={{ position: 'absolute', left: 22, right: 22, top: ctlTop, height: ctl, justifyContent: 'space-between' }}>
         <TimeBar key={k.track.id} width={W - 44} duration={k.idle ? 0 : k.duration} onSeek={k.seekTo} fill="#FF5AB4" dark="#2C1C3C" />
@@ -702,10 +578,6 @@ export function ChestNowPlaying({ onClose }: { onClose: () => void }) {
   const heartTop = xpTop - heart - 12;
   const panelH = heartTop - 14 - headY;
   const rows = Math.max(1, Math.min(4, Math.floor((panelH - 28 - 42 - big - 74 - 26) / cell)));
-  // the item in the big slot bobs, the way things lie about in a block world
-  const bob = useAnimatedStyle(() => ({ transform: [{ translateY: Math.sin(clock.value / 420) * 2.5 }] }));
-  const dh = stand * 1.32;
-  const dw = (dh * DANCE.w) / DANCE.h;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#1A1420', overflow: 'hidden' }}>
@@ -727,15 +599,11 @@ export function ChestNowPlaying({ onClose }: { onClose: () => void }) {
           <CloseZone>
             <View collapsable={false} style={{ width: wide, height: big, flexDirection: 'row' }}>
               <View style={[SLOT, { width: big, height: big, alignItems: 'center', justifyContent: 'center' }]}>
-                <Animated.View style={bob}><CoverBox k={k} size={big - 24} style={{ borderWidth: 2, borderColor: '#2A2030' }} /></Animated.View>
+                <CoverBox k={k} size={big - 24} style={{ borderWidth: 2, borderColor: '#2A2030' }} />
               </View>
               <View style={{ width: big }}>
                 <View style={[SLOT, { width: big, height: stand, backgroundColor: '#1E1826', overflow: 'hidden' }]}>
-                  {(k.love ? (['boy', 'girl'] as const) : (['boy'] as const)).map((who, i) => (
-                    <View key={who} style={{ position: 'absolute', left: big / 2 - 3 - dw / 2 + (k.love ? (i ? 1 : -1) * big * 0.22 : 0), top: stand - 14 - dh * DANCE.feet, width: dw, height: dh }}>
-                      <PlainSprite sheet={DANCE[who]} cols={DANCE.cols} frames={DANCE.frames} width={dw} height={dh} clock={clock} />
-                    </View>
-                  ))}
+                  <DancersBox width={big - 6} height={stand - 6} love={k.love} clock={clock} />
                 </View>
                 <View style={{ flexDirection: 'row' }}>
                   <Key face="dark" icon={k.isLiked ? ICON.heart : ICON.heartO} size={cell} label="Like" onPress={() => !k.idle && k.toggleLike(k.track.id)} on={k.isLiked} />
@@ -778,8 +646,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sung: { backgroundColor: 'rgba(16,10,22,0.72)', borderWidth: 2, borderColor: 'rgba(255,246,226,0.5)', paddingHorizontal: 12, paddingVertical: 3 },
   knob: { position: 'absolute', left: 0, width: 16, height: 26, backgroundColor: INK, borderWidth: 3, borderColor: '#150E18' },
-  sun: { position: 'absolute', left: 0, top: 0, width: 56, height: 56, backgroundColor: '#FFF3B0', borderWidth: 6, borderColor: '#FFD95A', boxShadow: '0px 0px 40px rgba(255,226,120,0.9)' },
-  neon: { maxWidth: '100%', alignItems: 'center', backgroundColor: 'rgba(24,12,36,0.74)', borderWidth: 3, borderColor: '#FF7AC8', paddingHorizontal: 16, paddingVertical: 4, boxShadow: '0px 0px 14px rgba(255,90,180,0.7)' },
+  neon: { maxWidth: '100%', alignItems: 'center', backgroundColor: 'rgba(24,12,36,0.74)', borderWidth: 3, borderColor: '#FF7AC8', paddingHorizontal: 16, paddingVertical: 4, outlineWidth: 5, outlineColor: 'rgba(255,90,180,0.28)', outlineStyle: 'solid' },
   label: { backgroundColor: '#180C26', borderWidth: 3, borderColor: '#5A34B0', paddingHorizontal: 10, paddingVertical: 4, marginVertical: 8 },
   hotbar: { position: 'absolute', flexDirection: 'row', padding: 4, gap: 1.5, backgroundColor: 'rgba(14,9,20,0.7)', borderWidth: 3, borderColor: '#0E0914' },
 });

@@ -8,6 +8,10 @@ import { dockShrinkOn } from '../debug/perfFlags';
 export const DOCK_SPRING = { stiffness: 300, damping: 28, mass: 1 };
 export const dockCollapse = makeMutable(0); // 0 = dock đầy đủ, 1 = đã thu (giá trị đang chạy, có lò xo)
 const target = makeMutable(0);
+export const resetDock = () => {
+  target.set(0);
+  dockCollapse.set(0);
+};
 
 export function setDockCollapsed(on: boolean) {
   'worklet';
