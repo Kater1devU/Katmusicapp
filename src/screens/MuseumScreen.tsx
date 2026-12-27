@@ -7,6 +7,7 @@
 //  - Today's board: the playlist (or song) played most today, how long you listened, the streak of days
 //  - the QR button opens my QR code (scan from there to add a friend)
 // Everything comes from the play history on this phone (works offline).
+import { desktop } from '../desktop/bridge';
 import { FrostFill } from '../components/kit/FrostFill';
 import React, { useMemo, useState } from 'react';
 import { useScreenSize } from '../components/ScreenSize';
@@ -49,7 +50,7 @@ export function MuseumScreen() {
   const dbv = useDbVersion();
   // the page's own size: sideways it is narrower than the window (notch strip + dock column)
   const { width, height } = useScreenSize();
-  const landscape = width > height;
+  const landscape = !desktop && width > height;
   const leftW = Math.round(Math.min(290, Math.max(250, width * 0.34)));
   const { playTrack } = usePlayerPick('playTrack');
   const { open } = useOpenContext();
@@ -177,11 +178,12 @@ export function MuseumScreen() {
           </View>
   );
   const calendarEl = (
-    <>
+    // seven days wide, however wide the page is
+    <View style={{ width: cellW * 7 + 6 * 6, alignSelf: 'center' }}>
           <View style={[styles.grid, { marginTop: 14 }]}>
             {weekdays.map((w) => (
               <View key={w} style={[styles.wd, { width: cellW, backgroundColor: surface }, isPop && { borderWidth: 1.5, borderColor: ink }]}>
-                <Text style={{ color: textSecondary, fontSize: 10, fontWeight: '700' }}>{w.slice(0, 3)}</Text>
+                <Text style={{ color: textSecondary, fontSize: 10, fontWeight: '700' }}>{w.replace(/^THỨ\s*|^TH\s+/, 'T').slice(0, 3)}</Text>
               </View>
             ))}
           </View>
@@ -194,7 +196,7 @@ export function MuseumScreen() {
               <Text style={{ color: text, fontSize: 13, fontWeight: '700' }}>{t('museum.hours', { n: Math.round((total / 60) * 10) / 10 })}</Text>
             </View>
           </View>
-    </>
+    </View>
   );
   const boardEl = (
     <>

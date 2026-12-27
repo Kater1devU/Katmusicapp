@@ -1,3 +1,4 @@
+import { plainWeb } from '../desktop/bridge';
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { cacheDel, cacheGet, cacheSet } from './db';
@@ -262,7 +263,7 @@ export let previousSession: LogLine[] = [];
 // ---------- Tự bắt lỗi, cảnh báo, khựng ----------
 let installed = false;
 export function installAppLog() {
-  if (installed || Platform.OS === 'web') return;
+  if (installed || plainWeb) return;
   installed = true;
   const ver0 = 'bản gốc';
   // Lần trước app còn sống tới lúc nào: app bị hệ thống tắt / văng (lỗi native, không kịp ghi gì) thì

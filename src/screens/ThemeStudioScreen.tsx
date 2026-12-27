@@ -23,6 +23,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { SMOKE_COLORS, SMOKE_TONES, type SmokeTone } from '../theme/smokeTones';
 import { Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components/SettingsUI';
+import { SeasonRow } from '../components/SeasonRow';
 import { WeatherCity } from '../components/WeatherCity';
 import { GlassFill, glassShadow } from '../components/Glass';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_NAMES, POP_THEME_ORDER, POP_THEMES, popSystemTheme, type PopThemeId } from '../theme/pop';
@@ -354,6 +355,7 @@ export function ThemeStudioScreen() {
           {theme.preset === 'blocks' && (
             <>
               {(theme.effects.blocksScene ?? 'cabin') === 'cabin' && <Row title={t('studio.blocksSunset')} right={<Toggle value={theme.effects.blocksSunset ?? false} onChange={setBlocksSunset} />} />}
+              <SeasonRow />
               <WeatherCity />
             </>
           )}

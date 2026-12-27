@@ -1,3 +1,5 @@
+import { desktop } from '../desktop/bridge';
+import { useColumns } from '../desktop/Frame';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // The shared top row of every tab (08/12 design): Alex on the left, the title (or Home's Song / Feed switch) in the
 // middle, one action on the right. It floats over the page, so it stays put while the list scrolls under it.
@@ -48,7 +50,7 @@ export function ScrollEdge({ y, top, inRow }: { y: SharedValue<number>; top: num
     const toon = skinMode.id === 'cartoon';
     const sky = toon ? toonSky(theme.cartoon, theme.colors.bg) : null;
     const c = sky ?? theme.colors.bg;
-    const fade = (toon ? (sky ? [`${c}D9`, `${c}80`, `${c}00`] : [`${c}8C`, `${c}4D`, `${c}00`]) : [c, c, `${c}00`]) as [string, string, string];
+    const fade = (desktop && !toon ? [`${c}E6`, `${c}8C`, `${c}00`] : toon ? (sky ? [`${c}D9`, `${c}80`, `${c}00`] : [`${c}8C`, `${c}4D`, `${c}00`]) : [c, c, `${c}00`]) as [string, string, string];
     return (
       <Animated.View pointerEvents="none" style={[frame, style]}>
         <LinearGradient colors={fade} locations={toon ? [0, 0.6, 1] : [0, 0.7, 1]} style={StyleSheet.absoluteFill} />
@@ -68,19 +70,20 @@ export function ScrollEdge({ y, top, inRow }: { y: SharedValue<number>; top: num
 
 export function TabHeader({ top, title, right, center, y }: { top: number; title?: string; right?: React.ReactNode; center?: React.ReactNode; y?: SharedValue<number> }) {
   const { theme } = useTheme();
+  const { bar } = useColumns();
   return (
     <View pointerEvents="box-none" style={[styles.row, { top }]}>
       {y && <ScrollEdge y={y} top={top} inRow />}
       {/* the title is centred on the screen, whatever the widths of the two sides */}
-      <View pointerEvents="box-none" style={styles.center}>
+      <View pointerEvents="box-none" style={[styles.center, bar ? { alignItems: 'flex-start' } : null]}>
         {center ?? (
-          <Text numberOfLines={1} allowFontScaling={false} accessibilityRole="header" style={[styles.title, { color: popMode.on ? popMode.ink : theme.colors.text }]}>
+          <Text numberOfLines={1} allowFontScaling={false} accessibilityRole="header" style={[styles.title, bar ? { fontSize: 26 } : null, { color: popMode.on ? popMode.ink : theme.colors.text }]}>
             {title}
           </Text>
         )}
       </View>
       {/* 20/12, Tyson: Alex is hidden (in the stable app too since v1.5.0); the ZX AL lettering, with no tile behind it, takes his corner */}
-      <Image source={KAT} accessibilityLabel="Kat" resizeMode="contain" style={{ width: 60, height: 22 }} />
+      {bar ? null : <Image source={KAT} accessibilityLabel="Kat" resizeMode="contain" style={{ width: 60, height: 22 }} />}
       <View style={{ flex: 1 }} />
       <View>{right}</View>
     </View>

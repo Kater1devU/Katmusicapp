@@ -8,6 +8,7 @@
 //  - pull down anywhere but on the lyrics to close
 //  - sideways: the cover, the song and the controls centred on the left, the lyrics always open in
 //    the middle, four buttons in a standing pill at the right edge
+import { useUserVolume } from '../player/userVolume';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -24,7 +25,7 @@ import { QueueSheet } from '../components/QueueSheet';
 import { useSoundSheet } from '../components/SoundSheet';
 import { useSongMenu } from '../components/useSongMenu';
 import { useScreenSize } from '../components/ScreenSize';
-import { CloseZone, usePlayerActive } from '../components/PlayerTransition';
+import { CloseZone, usePlayerActive, Closable } from '../components/PlayerTransition';
 import { useFxMode, useFxSpeed, useReverb } from '../player/fxEngine';
 import { usePlayerPick, useProgress } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
@@ -71,7 +72,7 @@ const Timeline = React.memo(function Timeline({ duration, pal, onSeek }: { durat
 });
 
 const Volume = React.memo(function Volume({ pal }: { pal: Pal }) {
-  const [vol, setVol] = useState(() => (musicSupported ? audio().getUserVolume() : 0.52));
+  const [vol, setVol] = useUserVolume(0.52);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Ionicons name="volume-low" size={18} color={pal.ink} />
@@ -221,7 +222,7 @@ export function MinimalNowPlaying({
   );
 
   const quarter = land ? Math.floor(pillH / 4) : undefined;
-  const close = icon(t('common.close'), onClose, <Ionicons name="chevron-down" size={26} color={pal.ink} />);
+  const close = <Closable keep={{ width: 48, height: 48 }}>{icon(t('common.close'), onClose, <Ionicons name="chevron-down" size={26} color={pal.ink} />)}</Closable>;
   const more = icon(t('halo.more'), () => !idle && songMenu(track), <Ionicons name="ellipsis-horizontal" size={23} color={pal.ink} />, undefined, quarter);
   const like = icon('Like', () => !idle && toggleLike(track.id), <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={25} color={pal.ink} />, isLiked, quarter);
   const sound = icon(t('fx.title'), pickFx, <Ionicons name={fxOn ? 'headset' : 'headset-outline'} size={24} color={pal.ink} />, fxOn, quarter);

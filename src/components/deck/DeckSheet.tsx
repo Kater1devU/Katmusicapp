@@ -12,6 +12,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useColumns } from '../../desktop/Frame';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -47,7 +48,10 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
-  const { width: winW, height: winH } = useWindowDimensions();
+  const { width: allW, height: winH } = useWindowDimensions();
+  // a computer: over the player's column, in the shape it has on the phone
+  const { player } = useColumns();
+  const winW = player || allW;
   const mode = useFxMode();
   const speed = useFxSpeed();
   const eq = useEq();
@@ -220,7 +224,7 @@ export function DeckSheet({ onClosed }: { onClosed: () => void }) {
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }, scrimStyle]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
       </Animated.View>
-      <Animated.View accessibilityViewIsModal style={[styles.sheet, look.sheet, { width: sheetW, left: (winW - sheetW) / 2, bottom: insets.bottom + 12, maxHeight: winH - insets.top - insets.bottom - 24 }, slide]}>
+      <Animated.View accessibilityViewIsModal style={[styles.sheet, look.sheet, { width: sheetW, left: allW - winW + (winW - sheetW) / 2, bottom: insets.bottom + 12, maxHeight: winH - insets.top - insets.bottom - 24 }, slide]}>
         {look.id === 'blocks' && <Image source={BLOCK_WOOD} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />}
         <GestureDetector gesture={pan}>
           <View collapsable={false} style={{ paddingHorizontal: 20 }}>

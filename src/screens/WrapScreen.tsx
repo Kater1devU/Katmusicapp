@@ -3,8 +3,9 @@
 // foil before the first screen shows. Numbers come from the play history on this phone (data/db.ts getWrapData).
 //   1 Boarding pass   2 Your route   3 Top destinations   4 Most flown route   5 Window seat   6 Flight over the playlists   7 Landed
 // Tap the right side for the next screen, the left third to go back. Screens 1–4 move on by themselves.
+import { usePaneSize } from '../components/ScreenSize';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { BackHandler, Image, Pressable, StatusBar, StyleSheet, Text as RNText, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
+import { BackHandler, Image, Pressable, StatusBar, StyleSheet, Text as RNText, View, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -253,7 +254,7 @@ function Field({ label, value, name }: { label: string; value: string; name?: bo
 // The extras that fill a screen's empty stretch need the height of a tall phone; a short one keeps the plain screen
 const useRoomy = () => {
   const land = useLand();
-  const { height } = useWindowDimensions();
+  const { height } = usePaneSize();
   return land || height >= 780;
 };
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -1040,7 +1041,7 @@ function Cabin({ d, phase }: { d: WrapData; phase: 'seat' | 'fly' }) {
   const [hint, setHint] = useState(true);
   const land = useLand();
   const roomy = useRoomy();
-  const win = useWindowDimensions();
+  const win = usePaneSize();
   // upright the window is 62% of the width; sideways it is as tall as the half-height screen allows
   const frameW = land ? Math.min(230, ((win.height - 110) * 3) / 4 + 26) : Math.min(260, (win.width - 36) * 0.62);
   const innerW = frameW - 26;
@@ -1528,7 +1529,7 @@ function LandedWord({ size, lineHeight }: { size: number; lineHeight: number }) 
   );
 }
 function Landed({ d }: { d: WrapData }) {
-  const win = useWindowDimensions();
+  const win = usePaneSize();
   const p = usePal();
   const land = useLand();
   // numbers shrink to fit their tile; a name keeps its size and may take two lines
@@ -1690,7 +1691,7 @@ function Story({ d, onClose }: { d: WrapData; onClose: () => void }) {
   // the flight over the playlists needs a playlist that was played
   const SCREENS = useMemo<ScreenC[]>(() => [Boarding, Route, Destinations, MostFlown, WindowSeat, ...(d.playlists.length ? [Flyover] : []), Landed], [d]);
   const [i, setI] = useState(0);
-  const win = useWindowDimensions();
+  const win = usePaneSize();
   const land = win.width > win.height;
   const [w, setW] = useState(win.width);
   const prog = useSharedValue(0);
@@ -1789,7 +1790,7 @@ export function WrapHost() {
   const veil = useSharedValue(0); // opacity of the flood layer
   const out = useSharedValue(1); // opacity of the whole Wrap while it closes
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const win = useWindowDimensions();
+  const win = usePaneSize();
 
   useEffect(() => {
     timers.current.forEach(clearTimeout);

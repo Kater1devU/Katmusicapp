@@ -1,8 +1,9 @@
 // Welcome screens after sign-in (27/11): genres → about you (08/12) → what's inside → pick your look → drop the needle.
 // Shown once per account (and once for guest) on each device, after signing in from the sign-in screen.
 // English only. preview: opened from the admin screen; nothing is saved or applied.
+import { usePaneSize } from '../../components/ScreenSize';
 import React, { useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Animated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,7 +36,7 @@ export function WelcomeFrame({ children }: { children: React.ReactNode }) {
 
 // Headline size: designed for a 390 pt wide, 844 pt tall phone; smaller phones scale down, never up
 export function useWelcomeScale() {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePaneSize();
   return Math.max(0.72, Math.min(1, Math.min(width, 480) / 390, height / 844));
 }
 

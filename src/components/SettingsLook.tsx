@@ -1,6 +1,7 @@
 // Settings, design B (approved 10/12): the profile at the top, the Appearance group as four small live previews
 // (theme, player, dock, app icon), and the Support card as a plain card like the others. Every piece follows the
 // active theme: glass slab on Default, outlined card with a hard shadow on Pop.
+import { desktop } from '../desktop/bridge';
 import { mono } from '../theme/skin';
 import { LOOK_NAME, lookOf } from '../player/looks';
 import React from 'react';
@@ -154,6 +155,7 @@ export function LookTiles({ onTheme, onDock, onPlayer }: { onTheme: () => void; 
     },
     { key: 'dock', title: t('settings.dock'), value: theme.dock.mode === 'bar' ? t('settings.dockBar') : theme.dock.mode === 'apple' ? 'Apple' : 'Kat', preview: <DockPreview />, onPress: onDock },
   ];
+  if (desktop) tiles.pop(); // the dock: a computer has the sidebar
   const toon = theme.style === 'cartoon';
   return (
     <View style={[styles.tiles, toon && { gap: 10, marginTop: 6 }]}>

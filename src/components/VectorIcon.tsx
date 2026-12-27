@@ -1,3 +1,4 @@
+import { plainWeb } from '../desktop/bridge';
 import React, { useMemo } from 'react';
 import { Image, Platform, View } from 'react-native';
 
@@ -5,7 +6,7 @@ import { Image, Platform, View } from 'react-native';
 // Lý do: khung vẽ Skia (<Canvas>) là lớp đồ hoạ riêng của GPU — lúc màn player được "chụp thành ảnh" để phóng to / thu nhỏ
 // cho mượt (shouldRasterizeIOS), các khung Skia KHÔNG được chụp vào → nút phát, tua, lặp, lời bài hát biến mất
 // suốt lúc mở player. Ảnh thường thì được chụp bình thường, nhìn y hệt bản Skia.
-const skia = Platform.OS === 'web' ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
+const skia = plainWeb ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
 
 // clear: vẽ bằng "tẩy" (đục lỗ trong suốt) — ví dụ nốt nhạc khoét trong hình đặc
 export type VectorOp =

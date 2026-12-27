@@ -10,6 +10,8 @@ import { AmbientPresetId, PRESETS, ThemePresetId } from './presets';
 import { CoverTint, useCoverTint } from './coverTint';
 import type { BlocksScene } from './types';
 import { BLOCKS_ACCENT, blocksScene } from './effects/blocks';
+import { kvGet, kvSet } from '../data/db';
+import { desktop } from '../desktop/bridge';
 import { useCoverAccent } from '../player/lockDisc';
 import { smokePalette, SMOKE_TONES, type SmokeTone } from './smokeTones';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_ORDER, POP_THEMES, popSystemTheme, setPopMode, shapeMode, type PopSettings } from './pop';
@@ -130,9 +132,9 @@ function migrate(saved: unknown): unknown {
   return anchor ? { ...saved, miniPlayer: { ...mp, anchor } } : saved;
 }
 
-const LOOKS: readonly PlayerLook[] = ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal', 'cart', 'disco', 'chest'];
+const LOOKS: readonly PlayerLook[] = ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal', 'cart', 'disco', 'chest', 'boat', 'balloon'];
 // the block players: one picked by hand stays when the Blocks theme is put on or its scene changes
-const BLOCK_LOOKS: readonly PlayerLook[] = ['fireplace', 'cart', 'disco', 'chest'];
+const BLOCK_LOOKS: readonly PlayerLook[] = ['fireplace', 'cart', 'disco', 'chest', 'boat', 'balloon'];
 const isLook = (v: unknown): v is PlayerLook => LOOKS.includes(v as PlayerLook);
 
 // Cartoon is the Christmas style: putting it on opens the songs in the fireplace room (Lab, upright). Taking it off gives
@@ -338,7 +340,7 @@ function orient(t: Theme, landscape: boolean): Theme {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const screen = useScreenSize();
-  const landscape = screen.width > screen.height;
+  const landscape = !desktop && screen.width > screen.height; // a computer's window is wide, not turned: pages stay upright
   noteOrientation(landscape); // ghi lúc vừa xoay → các màn trượt vào chỗ (rotateEnter.ts)
   // Người dùng mới (theo hệ thống): mở app lên đã đúng sáng/tối của điện thoại
   // New users: Trending starts on the phone's country (if it has a chart), otherwise Global
@@ -361,11 +363,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
+        // the computer version starts out in the theme its owner uses on the phone; the snow scene fills a wide window best
+        if (!raw && alive && desktop) setThemeState((t) => derive({ ...t, language: 'vi', style: 'glass', preset: 'blocks', followSystem: false, effects: { ...t.effects, blocksScene: 'snow' }, player: { ...t.player, look: 'balloon', before: 'classic' } }));
         if (!raw || !alive) return;
         const saved = JSON.parse(raw);
         const t = sanitize(merge(defaultTheme, migrate(saved)));
         // Never picked a Trending region (saved before this setting existed): use the phone's country
         if (!saved?.home?.trendingRegion) t.home = { ...t.home, trendingRegion: deviceTrendingRegion() };
+        // desktop 0.1 and 0.2 took the country from Windows' language (English = US): put right once
+        if (desktop && t.home.trendingRegion === 'US' && deviceTrendingRegion() === 'VN' && !kvGet('desk.region')) t.home = { ...t.home, trendingRegion: 'VN' };
+        if (desktop) kvSet('desk.region', 1);
         appLog('ui', `device country: ${deviceCountry() ?? '?'} → trending ${t.home.trendingRegion}`);
         setThemeState(t);
       })

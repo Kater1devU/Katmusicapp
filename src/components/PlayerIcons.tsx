@@ -1,3 +1,4 @@
+import { plainWeb } from '../desktop/bridge';
 import React, { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +8,7 @@ import { VectorIcon, type VectorOp } from './VectorIcon';
 // Biểu tượng hàng điều khiển kiểu mới: tam giác bo tròn góc (phát, lùi, tới), hai thanh bo tròn (dừng).
 // Vẽ bằng Skia: tô kín + viền cùng màu với nét nối tròn → góc tam giác tròn mềm như ảnh mẫu.
 // Web / không có Skia thì dùng biểu tượng Ionicons thay thế.
-const skia = Platform.OS === 'web' ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
+const skia = plainWeb ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
 
 // Tam giác trỏ sang phải trong khung (x, y, w, h)
 const tri = (x: number, y: number, w: number, h: number, left = false) =>

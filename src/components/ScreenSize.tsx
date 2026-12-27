@@ -1,3 +1,4 @@
+import { desktop } from '../desktop/bridge';
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import { LayoutChangeEvent, useWindowDimensions, View } from 'react-native';
 
@@ -29,3 +30,7 @@ export function useScreenSize(): Size {
   const win = useWindowDimensions();
   return ctx ?? { width: win.width, height: win.height };
 }
+
+// What a page may use as "the screen": the window on a phone, its own column on a computer. Not inside a Modal's own
+// measuring: kit/Modal starts a new one there
+export const usePaneSize: () => Size = desktop ? useScreenSize : useWindowDimensions;

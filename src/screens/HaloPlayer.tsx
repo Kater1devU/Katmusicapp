@@ -27,7 +27,7 @@ import { SmartImage } from '../components/Cover';
 import { LyricsView } from '../components/LyricsView';
 import { SpaceLyrics } from '../components/SpaceLyrics';
 import { QueueSheet } from '../components/QueueSheet';
-import { CloseZone, usePlayerActive } from '../components/PlayerTransition';
+import { CloseZone, usePlayerActive, Closable } from '../components/PlayerTransition';
 import { useSongMenu } from '../components/useSongMenu';
 import { useActionSheet } from '../components/ActionSheet';
 import { useSoundSheet } from '../components/SoundSheet';
@@ -446,9 +446,11 @@ export function HaloNowPlaying({
       <CloseZone>
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + HEAD + 8 }} />
       </CloseZone>
+      <Closable>
       <Tap kind="button" radius={20} onPress={onClose} hitSlop={10} accessibilityLabel={t('common.close')} style={[styles.close, { top: top + 2, backgroundColor: pal.pop ? '#FFFFFF' : pal.raise ? pal.tonal : 'transparent' }, raised, edge]}>
         <Ionicons name="chevron-down" size={24} color={iconInk} />
       </Tap>
+      </Closable>
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 64, right: 64, top, height: HEAD, justifyContent: 'center' }, titleA]}>
         <Text numberOfLines={1} style={{ color: pal.fg, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>{title}</Text>
       </Animated.View>

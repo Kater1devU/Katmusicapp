@@ -10,6 +10,8 @@ const SUPPORTED: TrendingRegion[] = ['VN', 'KR', 'US'];
 
 export function deviceCountry(): string | null {
   const tries: (() => string | undefined)[] = [
+    // a computer in Vietnam often has Windows in English (en-US): its time zone says where it is
+    () => (Platform.OS === 'web' && /Saigon|Ho_Chi_Minh/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) ? 'vi-VN' : undefined),
     () => Intl.DateTimeFormat().resolvedOptions().locale,
     () => (Platform.OS === 'ios' ? NativeModules.SettingsManager?.settings?.AppleLocale : undefined),
     () => (I18nManager.getConstants() as { localeIdentifier?: string }).localeIdentifier,

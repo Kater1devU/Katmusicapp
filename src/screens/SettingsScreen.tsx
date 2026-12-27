@@ -1,3 +1,5 @@
+import { useSync } from '../data/sync';
+import { desktop } from '../desktop/bridge';
 import { skinMode, mono } from '../theme/skin';
 import { useEntered } from '../nav/SwipeBack';
 import { SplitPane } from '../components/SplitPane';
@@ -104,8 +106,12 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const heroName = profile.name || t('settings.guestMode');
   const heroSub = streak.current > 0 ? t('settings.streakDays', { n: streak.current }) : `#${profile.tag}`;
   const accountCard = <ProfileHero name={heroName} sub={heroSub} avatar={avatar} onOpen={() => requestTab('library')} onEdit={() => setEditOpen(true)} />;
+  const sync = useSync();
   const syncRow = (
     <>
+      <Group label="" color={GROUP_COLORS.sky} style={{ marginTop: 8 }} bare>
+        <Row first left={<IconTile name="sync" />} title={t('sync.title')} hint={sync.trouble && sync.trouble !== 'offline' ? t(`sync.why.${sync.trouble}`) : sync.email ? t('sync.rowOn', { email: sync.email }) : t('sync.rowHint')} right={<Chevron />} onPress={() => push({ type: 'sync' })} />
+      </Group>
       <ProfileEditSheet
         visible={editOpen}
         name={profile.name}
@@ -155,10 +161,10 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const playback = (
     <Group label={t('settings.group.playback')} color={GROUP_COLORS.sky}>
       {/* Crossfade moved to the Audio mode sheet (23/12) */}
-      <Row first left={<IconTile name="phone-portrait" />} title={t('settings.haptics')} hint={t('settings.hapticsHint')} right={<Toggle value={haptics} onChange={setHaptics} />} />
-      <Row left={<IconTile name="shuffle" />} title={t('settings.shake')} hint={t('settings.shakeHint')} right={<Toggle value={shake} onChange={setShake} />} />
+      {!desktop && <Row first left={<IconTile name="phone-portrait" />} title={t('settings.haptics')} hint={t('settings.hapticsHint')} right={<Toggle value={haptics} onChange={setHaptics} />} />}
+      {!desktop && <Row left={<IconTile name="shuffle" />} title={t('settings.shake')} hint={t('settings.shakeHint')} right={<Toggle value={shake} onChange={setShake} />} />}
       {katLock && <Row left={<IconTile name="lock-closed" />} title={t('settings.lockDisc')} hint={t('settings.lockDiscHint')} right={<Toggle value={lockDisc} onChange={setLockDisc} />} />}
-      <Row left={<IconTile name="volume-medium" />} title={t('settings.evenLoud')} hint={t('settings.evenLoudHint')} right={<Toggle value={evenLoud} onChange={setEvenLoud} />} />
+      <Row first={!!desktop} left={<IconTile name="volume-medium" />} title={t('settings.evenLoud')} hint={t('settings.evenLoudHint')} right={<Toggle value={evenLoud} onChange={setEvenLoud} />} />
       <Row left={<IconTile name="color-palette" />} title={t('settings.coverAccent')} hint={t('settings.coverAccentHint')} right={<Toggle value={coverAccent} onChange={setCoverAccent} />} />
       <Row left={<IconTile name="eye-off" />} title={t('settings.historyPause')} hint={t('settings.historyPauseHint')} right={<Toggle value={historyOff} onChange={setHistoryPaused} />} />
       <Row left={<IconTile name="time" />} title={t('museum.rowTitle')} right={<Chevron />} onPress={() => push({ type: 'stats' })} />

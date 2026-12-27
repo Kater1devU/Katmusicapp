@@ -1,3 +1,5 @@
+import { useColumns } from '../desktop/Frame';
+import { usePaneSize } from '../components/ScreenSize';
 import { skinMode, isMinimal, greyTile } from '../theme/skin';
 import { ART } from '../components/blockArt';
 import { TOON_GAP, ToonTile } from '../components/kit/ToonTile';
@@ -31,7 +33,7 @@ import { AlexBubble, BUBBLE_MIN } from '../components/AlexBubble';
 import { useAlexLook } from '../data/alex';
 import { useActionSheet as useHomeSheet } from '../components/ActionSheet';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, LayoutChangeEvent, PixelRatio, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, LayoutChangeEvent, PixelRatio, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Modal } from '../components/kit/Modal';
 import { Text, TextInput } from '../components/T';
 import Animated, { Easing, FadeIn, FadeOut, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
@@ -496,6 +498,7 @@ function SmartLists() {
   if (!lists.length) return null;
   return (
     <>
+      <View style={{ height: 30 }} />
       <SectionTitle title={t('smart.title')} />
       <HRow>
         {lists.map(({ id, songs }) => (
@@ -533,7 +536,7 @@ export function RegionPicker({ open, anchor, region, onPick, onClose }: {
 }) {
   const { theme } = useTheme();
   const t = useT();
-  const win = useWindowDimensions();
+  const win = usePaneSize();
   const [mounted, setMounted] = useState(open);
   const [q, setQ] = useState('');
   const p = useSharedValue(0);
@@ -781,7 +784,7 @@ function TopArtists() {
 
 function PlaylistPicks({ side }: { side?: boolean }) {
   const { theme } = useTheme();
-  const win = useWindowDimensions();
+  const win = usePaneSize();
   const t = useT();
   const { push } = useNav();
   // Chưa có tài khoản nên chưa có playlist của người dùng khác: tạm lấy playlist nổi bật của YouTube Music
@@ -975,7 +978,8 @@ export function HomeScreen() {
   // Top row (07/12): Donate on the left, Live / Song / Feed in the middle, the filter + avatar capsule on the right.
   // The capsule and the bar stay at the top while the page scrolls; the bar shrinks to a pill next to the capsule.
   // The capsule's three lines open "Edit Home" (show / hide and reorder sections; it left Settings)
-  const { width: winW } = useWindowDimensions();
+  const { width: winW } = usePaneSize();
+  const { bar } = useColumns();
   const rowTop = pad.top + HEADER_GAP; // where the list's content starts (its top padding), = the top row
   const sheet = useHomeSheet();
   const openHomeFilter = () => sheet.openCustom({ title: t('home.edit.title'), icon: 'options-outline' }, () => <EditHome bare />);
@@ -1024,7 +1028,7 @@ export function HomeScreen() {
     };
   };
   // Offline: chỉ giữ các mục đọc được từ máy (playlist của mình, nghe gần đây), thêm "Nhạc đã tải" lên đầu
-  const visible = theme.home.sections.filter((s) => !theme.home.hidden.includes(s) && (!offline || s === 'myPlaylists' || s === 'recent'));
+  const visible = theme.home.sections.filter((s) => !theme.home.hidden.includes(s) && (!offline || s === 'myPlaylists' || s === 'recent') && !(bar && s === 'myPlaylists')); // a computer: they are in the sidebar
   const visibleKey = visible.join(',');
   const visibleStable = useMemo(() => visible, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1157,7 +1161,7 @@ export function HomeScreen() {
       {bubbleOn && <AlexBubble y={homeY} top={rowTop + SWITCH_H + 10} width={winW - 32} onHeight={setBubbleH} />}
       <Prof id="Home.bar">{pill}</Prof>
       {/* 08/12 header: Alex left, the Song / Feed switch (pill above) centred, avatar with streak right */}
-      <TabHeader top={rowTop + (SWITCH_H - HEADER_H) / 2} center={<View />} right={<StreakAvatar badge={false} />} />
+      <TabHeader top={rowTop + (SWITCH_H - HEADER_H) / 2} title={bar ? t(greetingKey()) : undefined} center={bar ? undefined : <View />} right={<StreakAvatar badge={false} />} />
     </View>
   );
 }

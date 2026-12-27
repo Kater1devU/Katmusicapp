@@ -20,6 +20,7 @@ import { addToPlaylist, createPlaylist, getPlaylists, getPlaylistTracks, playlis
 import { download, removeDownload, useDownloads } from '../data/downloads';
 import { musicSupported, ytmusic } from '../music/lazy';
 import { useScreenSize } from './ScreenSize';
+import { useEscape } from '../desktop/Keys';
 import { Piece, PopButtons, PopCovers, PopFace, PopGrab, PopHero, PopRow, PopSwitch, PopTitle, PopWords, usePopLook, type PopLook } from './kit/Popup';
 import { playerProgress } from './PlayerTransition';
 const ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right'] as const;
@@ -431,6 +432,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     return c.kind === 'input' && !c.about ? <PopTitle look={look} title={c.title} style={{ paddingTop: 32 }} /> : <View style={{ height: 36 }} />;
   };
 
+  useEscape(!!content && shown, close);
   const sheetView = content ? (
         <View style={[StyleSheet.absoluteFill, { zIndex: 300 }]} pointerEvents={shown ? 'auto' : 'none'}>
           <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: look.dark ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.28)' }, backdropStyle]}>

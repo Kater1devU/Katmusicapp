@@ -2,8 +2,9 @@
 // snowCapPath is the card-snow shape Fable drew for the cartoon mocks, kept as it is: a cap that hugs the top edge
 // and the two top corners, with soft bumps along the top and a few drips along the bottom. The snow is its own layer,
 // three copies of one path (soft shadow, blue rim, white body), laid on top of whatever it covers.
+import { usePaneSize } from '../ScreenSize';
 import React, { memo, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, cancelAnimation, useReducedMotion } from 'react-native-reanimated';
 import { runLoop } from '../../nav/motion';
@@ -117,7 +118,7 @@ const FallingFlake = memo(function FallingFlake({ i, height, width, covered }: {
 });
 
 export function FallingSnow({ count = 14 }: { count?: number }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePaneSize();
   const reduced = useReducedMotion();
   const covered = useAmbientOff();
   if (reduced) return null;

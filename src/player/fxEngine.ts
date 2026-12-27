@@ -1,3 +1,4 @@
+import { desktop, isLocalFile, plainWeb } from '../desktop/bridge';
 import { useSyncExternalStore } from 'react';
 import { bgStats, flushLog, log as appLog } from '../data/applog';
 import { AppState, Platform } from 'react-native';
@@ -36,7 +37,7 @@ let api: Api | null | undefined;
 function lib(): Api | null {
   if (api !== undefined) return api;
   try {
-    api = Platform.OS === 'web' ? null : (require('react-native-audio-api') as Api);
+    api = plainWeb ? null : (require('react-native-audio-api') as Api);
   } catch {
     api = null; // bản app cài trên máy chưa có thư viện native này
   }
@@ -770,7 +771,7 @@ function fileFor(id: string): Promise<string> {
   const job = (async () => {
     if (!resolver) throw new Error('no resolver');
     const uri = await resolver(id);
-    if (uri.startsWith('file:')) return uri; // bài đã tải về máy
+    if (isLocalFile(uri)) return uri; // bài đã tải về máy
     const { File } = fs();
     const target = new File(cacheDir(), safeName(id));
     if (!(target.exists && (target.size ?? 0) > 0)) {
@@ -1424,7 +1425,52 @@ interface FxSource {
   close(): void;
 }
 
+// On a computer: an <audio> element read bit by bit into the same chain of effects
+function elementSource(c: Ctx, id: string, uri: string): FxSource | null {
+  if (!input) return null;
+  const el = new Audio(uri);
+  el.preload = 'auto';
+  el.preservesPitch = false;
+  el.playbackRate = liveRate;
+  const media = (c as unknown as { createMediaElementSource(e: HTMLAudioElement): Node }).createMediaElementSource(el);
+  const g = c.createGain();
+  media.connect(g);
+  g.connect(input);
+  const src: FxSource = {
+    id,
+    rate: liveRate,
+    gain: g,
+    setRate(v) {
+      el.playbackRate = v;
+      return true;
+    },
+    playing: false,
+    pos: () => el.currentTime,
+    ended: () => el.duration > 0 && el.currentTime >= el.duration - 0.3,
+    play(at) {
+      if (el.duration > 0 && at >= el.duration - 0.5) return;
+      el.currentTime = Math.max(0, at);
+      el.play().catch((e) => console.warn('[fx] play', e));
+      src.playing = true;
+    },
+    pause() {
+      el.pause();
+      src.playing = false;
+    },
+    close() {
+      el.pause();
+      src.playing = false;
+      media.disconnect();
+      g.disconnect();
+      el.removeAttribute('src');
+      el.load();
+    },
+  };
+  return src;
+}
+
 function streamSource(c: Ctx, id: string, uri: string): FxSource | null {
+  if (desktop) return elementSource(c, id, uri);
   const A = lib();
   if (!A || !input) return null;
   let path = uri.replace(/^file:\/\//, '');

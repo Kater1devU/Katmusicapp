@@ -1,3 +1,4 @@
+import { usePaneSize } from './ScreenSize';
 import { SnowLayer } from './kit/ToonSnow';
 import { LinearGradient } from 'expo-linear-gradient';
 // Dock kiểu Apple Music (Cài đặt → Kiểu dock → Apple Music), dựng theo trang thử "ZYX – Dock kiểu Apple Music":
@@ -12,7 +13,7 @@ import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture 
 import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap, hapticTick } from './haptics';
 import { beginMotionAny, endMotion } from './JankMonitor';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import Animated, { interpolate, SharedValue, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -88,7 +89,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   // Rim light only with real Liquid Glass (iOS 26+), which draws its own edge light; self-drawn glass has none (27/11: setting removed)
   const noRim = !hasLiquidGlass;
   const insets = useSafeAreaInsets();
-  const { width: W } = useWindowDimensions();
+  const { width: W } = usePaneSize();
   const reduced = useReducedMotion(); // iPhone bật "Giảm chuyển động": không giãn, không phồng, chỉ đổi vị trí / mờ
   const { M, H, GAP, MH } = AM;
   const MGAP = skinMode.id === 'cartoon' ? AM.MGAP + 6 : AM.MGAP; // the mini player's thick edge needs air above the bar

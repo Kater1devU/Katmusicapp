@@ -1,3 +1,4 @@
+import { useColumns } from '../desktop/Frame';
 import { SnowLayer } from './kit/ToonSnow';
 import React, { useEffect, useRef, useMemo } from 'react';
 import { TabIcon } from './TabIcon';
@@ -59,7 +60,8 @@ export function useContentInsets() {
   const { theme, landscape } = useTheme();
   const mode = theme.dock.mode;
   const margin = theme.dock.style.margin;
-  return useMemo(() => contentInsets(insets, landscape, mode, margin), [insets, landscape, mode, margin]);
+  const { bar } = useColumns();
+  return useMemo(() => (bar ? { top: 14, bottom: 0, left: 0, right: 0, endPadding: 28 } : contentInsets(insets, landscape, mode, margin)), [insets, landscape, mode, margin, bar]);
 }
 
 function contentInsets(insets: { top: number; bottom: number; left: number; right: number }, landscape: boolean, mode: string, margin: number) {

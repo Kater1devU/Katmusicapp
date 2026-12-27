@@ -2,7 +2,7 @@
 // 0 = off, the default. Until 23/12 this was a switch in Settings with a fixed 6 s: whoever had it on keeps 6 s
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { plainWeb } from '../desktop/bridge';
 import { log } from '../data/applog';
 
 export const FADE_MAX = 6;
@@ -17,7 +17,7 @@ const clean = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(FADE_MAX
 
 function apply(v: number) {
   sec = clean(v);
-  if (Platform.OS !== 'web') audio().setCrossfadeSeconds(sec);
+  if (!plainWeb) audio().setCrossfadeSeconds(sec);
   listeners.forEach((l) => l());
 }
 

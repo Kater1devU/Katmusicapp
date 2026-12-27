@@ -1,3 +1,4 @@
+import { desktop } from '../desktop/bridge';
 import { CookieAvatar } from '../components/kit/Cookie';
 import { skinMode, isMat, matChip, greyTile, mono } from '../theme/skin';
 import { EASE_IN_OUT } from '../theme/motion';
@@ -11,7 +12,7 @@ import { useRenderProbe } from '../components/JankMonitor';
 import { RowDots } from '../components/MoreDots';
 import { Tap } from '../components/Tap';
 import { Stagger } from '../components/Stagger';
-import { DiscoverGrid, DiscoverSide, SearchDiscover, useDiscover } from '../components/search/SearchDiscover';
+import { DiscoverGrid, DiscoverSide, SearchDiscover, useDiscover, DiscoverWide } from '../components/search/SearchDiscover';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { SearchFocus } from '../components/search/SearchFocus';
 import { SearchRail } from '../components/search/SearchRail';
@@ -167,7 +168,7 @@ export function SearchScreen() {
   });
   useDockCollapse(searchY);
   const { theme, landscape } = useTheme();
-  const disc = useDiscover(landscape); // sideways: the discover block is split over the two columns
+  const disc = useDiscover(landscape || !!desktop); // sideways: the discover block is split over the two columns
   const rotEnter = useRotateEnter();
   useEffect(() => {
     const id = setTimeout(warmUp, 250); // để màn hình Tìm kiếm hiện ra trước rồi mới làm
@@ -813,9 +814,15 @@ export function SearchScreen() {
             exiting={FadeOutDown.duration(200).easing(EASE_IN_OUT)}
           >
             {/* 08/12: the side-rail discover view (For you / Hot / Recent) replaces the genre tiles */}
-            <SearchDiscover />
+            {desktop ? <DiscoverWide d={disc} width={innerW} /> : <SearchDiscover />}
+            {desktop && browse}
           </RAnimated.View>
-        ) : !showResults ? suggestions : (
+        ) : !showResults ? suggestions : desktop ? (
+          <>
+            <View style={{ marginTop: 14 }}>{chipRow}</View>
+            {resultsBody}
+          </>
+        ) : (
           // 08/12: the filters are the vertical rail on the left; results fill the column beside it
           <View style={{ flexDirection: 'row', marginTop: 14 }}>
             <SearchRail

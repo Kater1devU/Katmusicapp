@@ -7,6 +7,7 @@
 //    The deck's left end stops at #9, the right keeps going; it is fed 8 at a time and only draws 5 cards.
 //  - suggestions under it: 4 at first, Show more adds 4 (up to 16), Show less goes back to 4
 // Each section builds the same `Model` from its own data; the page only draws it.
+import { desktop } from '../desktop/bridge';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { landDockStrip } from '../components/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -86,7 +87,7 @@ export function SectionScreen({ page }: { page: SectionPage }) {
 
   const topH = insets.top + 62;
   const { width: pageW, height: pageH } = useScreenSize();
-  const landscape = pageW > pageH;
+  const landscape = !desktop && pageW > pageH;
   // sideways the top fade reaches under the notch strip and the dock column too, so it has no hard edge (10/12)
   const safe = useSafeAreaInsets();
   const leftW = Math.round(Math.min(380, Math.max(300, pageW * 0.44)));

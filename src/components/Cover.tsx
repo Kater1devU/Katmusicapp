@@ -9,8 +9,22 @@ import { localCover } from '../data/downloads';
 // Ảnh video YouTube: i.ytimg.com/vi/<id>/<tên>.jpg (default, mqdefault, hqdefault, sddefault...)
 const YT_VIDEO = /^(https?:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/[^/]+)\/[^/?]+\.(?:jpg|webp)(?:\?.*)?$/;
 
+// A size that a video does not have: YouTube answers "not found" and sends a small grey picture with three dots along. The
+// phone counts that as an error, a browser shows it as if it were the cover (27/12). It is always 120 × 90, a size that is
+// never asked for here. Remembered, so that the next card goes to the right address at once
+const missing = new Set<string>();
+export const isGreyDots = (w: number, h: number) => w === 120 && h === 90;
+export function markMissing(url: string) {
+  if (/ytimg\.com/.test(url)) missing.add(url);
+}
+
 // Các link ảnh nên thử, tốt nhất trước. Ảnh nào lỗi (video không có bản đó) thì Cover tự chuyển sang link sau.
 export function thumbCandidates(url: string, size: number): string[] {
+  const all = addresses(url, size);
+  const left = missing.size ? all.filter((u) => !missing.has(u)) : all;
+  return left.length ? left : all;
+}
+function addresses(url: string, size: number): string[] {
   const m = url.match(YT_VIDEO);
   if (m) {
     const base = m[1].replace('/vi_webp/', '/vi/');
@@ -46,19 +60,30 @@ export function SmartImage({ url, size, style, blurRadius, fit = 'cover' }: { ur
   const list = !local ? net : size >= 300 ? [local, ...net] : [...net, local];
   const [state, setState] = useState({ url, i: 0 });
   const i = state.url === url ? state.i : 0; // đổi bài thì bắt đầu lại từ link tốt nhất
+  const [none, setNone] = useState(''); // no size of it exists: what lies behind the picture is shown
+  const uri = list[Math.min(i, list.length - 1)];
+  const next = () => (i < list.length - 1 ? setState({ url, i: i + 1 }) : undefined);
   const grey = greyOn(); // Minimal: the picture loses its colour (kit/Img.tsx)
   const pic = (
     <Image
-      source={{ uri: list[Math.min(i, list.length - 1)] }}
+      source={{ uri }}
       contentFit={fit}
       cachePolicy="memory-disk"
       transition={160}
       recyclingKey={url}
       blurRadius={blurRadius}
       style={grey ? StyleSheet.absoluteFill : style}
-      onError={() => i < list.length - 1 && setState({ url, i: i + 1 })}
+      onError={next}
+      onLoad={(e) => {
+        if (!isGreyDots(e.source.width, e.source.height) || !/ytimg\.com/.test(uri)) return;
+        const last = net.every((u) => u === uri || missing.has(u));
+        markMissing(uri);
+        if (last && !local) setNone(url);
+        else next();
+      }}
     />
   );
+  if (none === url) return null;
   return grey ? <GreyBox style={style}>{pic}</GreyBox> : pic;
 }
 

@@ -1,3 +1,4 @@
+import { desktop } from '../desktop/bridge';
 import React from 'react';
 import { ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
@@ -42,7 +43,7 @@ export function SplitPane({
   const inR = noEnter ? undefined : enter(1, 'right');
   const { theme } = useTheme();
   const leftBox = leftWidth
-    ? [{ width: leftWidth, flexGrow: 0 }, divider ? { borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: theme.colors.border } : null]
+    ? [{ width: leftWidth, flexGrow: 0 }, divider ? { borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: theme.colors.border } : null, desktop && divider ? { backgroundColor: theme.colors.glassTint === 'dark' ? 'rgba(14,9,28,0.52)' : 'rgba(255,255,255,0.45)' } : null]
     : { flex: ratio };
   const content = { paddingTop: insets.top + topExtra, paddingBottom: insets.bottom + insets.endPadding, paddingHorizontal: pad };
   return (

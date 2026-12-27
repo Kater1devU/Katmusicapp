@@ -15,8 +15,12 @@ import { Text } from './src/components/T';
 import { pageForLink } from './src/data/shareLink';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { rootTouch } from './src/components/touchWatch';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider } from 'react-native-safe-area-context';
 import { ScreenSizeProvider } from './src/components/ScreenSize';
+import { DesktopFrame, useColumns, useColumnsHere } from './src/desktop/Frame';
+import { Sidebar } from './src/desktop/Sidebar';
+import { DesktopBack, DesktopKeys } from './src/desktop/Keys';
+import { desktop } from './src/desktop/bridge';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { landDockStrip } from './src/components/layout';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
@@ -90,6 +94,7 @@ const ThemeStudioScreen = lazyScreen(() => (require('./src/screens/ThemeStudioSc
 const ImportScreen = lazyScreen(() => (require('./src/screens/ImportScreen') as typeof import('./src/screens/ImportScreen')).ImportScreen);
 const AlexScreen = lazyScreen(() => (require('./src/screens/AlexScreen') as typeof import('./src/screens/AlexScreen')).AlexScreen);
 const MyCollectionScreen = lazyScreen(() => (require('./src/screens/MyCollectionScreen') as typeof import('./src/screens/MyCollectionScreen')).MyCollectionScreen);
+const SyncScreen = lazyScreen(() => (require('./src/screens/SyncScreen') as typeof import('./src/screens/SyncScreen')).SyncScreen);
 const LoveScreen = lazyScreen(() => (require('./src/screens/LoveScreen') as typeof import('./src/screens/LoveScreen')).LoveScreen);
 const BordersScreen = lazyScreen(() => (require('./src/screens/BordersScreen') as typeof import('./src/screens/BordersScreen')).BordersScreen);
 const EditProfileScreen = lazyScreen(() => (require('./src/screens/EditProfileScreen') as typeof import('./src/screens/EditProfileScreen')).EditProfileScreen);
@@ -463,6 +468,8 @@ const PageBody = React.memo(function PageBody({ pg }: { pg: Page }) {
         <EditProfileScreen />
       ) : pg.type === 'borders' ? (
         <BordersScreen />
+      ) : pg.type === 'sync' ? (
+        <SyncScreen />
       ) : pg.type === 'love' ? (
         <LoveScreen />
       ) : pg.type === 'myCollection' ? (
@@ -489,9 +496,11 @@ const MiniPlayerMemo = React.memo(MiniPlayer);
 type DockProps = { tab: TabId; noDock: boolean; onChange: (t: TabId) => void; onOpenPlayer: () => void };
 const Docks = React.memo(function Docks({ tab, noDock, onChange, onOpenPlayer }: DockProps) {
   const { theme, landscape } = useTheme();
+  const { bar } = useColumns();
   const playerUp = usePlayerUp();
   const hidden = tab === 'player' || playerUp || noDock;
   const mode = theme.dock.mode;
+  if (bar) return <Sidebar width={bar} tab={tab} onChange={onChange} />; // a computer: the sidebar is the dock
   return (
     <>
       {/* Dock Apple Music có mini player riêng (viên thuốc) → không dựng bong bóng mini player */}
@@ -692,7 +701,17 @@ function Root() {
   const lastTabRef = useRef(lastTab);
   lastTabRef.current = lastTab;
   const closePlayer = useCallback(() => setTab(lastTabRef.current), []);
-  const openPlayer = useCallback(() => setTab('player'), []);
+  // a wide window on a computer keeps the player open in its own column: nothing to open
+  const columns = useColumnsHere();
+  const side = columns.player;
+  const sideRef = useRef(side);
+  sideRef.current = side;
+  const openPlayer = useCallback(() => {
+    if (!sideRef.current) setTab('player');
+  }, []);
+  useEffect(() => {
+    if (side && tab === 'player') setTab(lastTabRef.current);
+  }, [side, tab]);
   const playerEl = useMemo(() => <NowPlayingMemo onClose={closePlayer} />, [closePlayer]);
   const dockGo = useCallback((t: TabId) => goRef.current(t), []);
   useRenderProbe('khung app', { tab, lastTab, stack: nav.stack, theme, landscape });
@@ -790,6 +809,7 @@ function Root() {
     <BlurTargetCtx.Provider value={seeDock ? blurRef : null}>
     <GlassBackdropProvider>
     <ActionSheetProvider closePlayer={() => tab === 'player' && setTab(lastTab)}>
+    <DesktopFrame columns={columns} player={playerEl}>
     <View style={{ flex: 1, backgroundColor: theme.background.color }}>
       <StatusBar barStyle={theme.colors.statusBar} />
       {/* App background and ambient effect (bgEl above). With the see-through dock they are drawn inside the blur target instead */}
@@ -808,6 +828,7 @@ function Root() {
           contentEl
         )}
         <StillContentHosts />
+        {desktop && <DesktopBack tab={tab} />}
         {/* Bong bóng ẩn từ lúc bấm mở player tới khi player thu hẳn về (playerUp), để không thấy hai ảnh cùng lúc */}
         {/* Bấm mở player: nền phía sau (tab + hiệu ứng) mờ dần theo độ mở; đóng thì từ mờ trở lại rõ dần */}
         {/* Luôn nằm sẵn (trong suốt khi player đóng): không phải dựng / gỡ lớp kính mờ mỗi lần mở, đóng player */}
@@ -815,7 +836,7 @@ function Root() {
         <OfflineBanner />
         <Docks tab={tab} noDock={noDock} onChange={dockGo} onOpenPlayer={openPlayer} />
           <PlayerTransitionMemo open={tab === 'player'} onReopen={openPlayer} onClose={closePlayer} onClosed={stageClosed} onOpened={stageOpened}>
-          {playerEl}
+          {side ? null : playerEl}
         </PlayerTransitionMemo>
       </View>
       </DrawerPush>
@@ -826,6 +847,7 @@ function Root() {
       <LockDisc />
       {/* Lab-only fps meter (Log → fps hunt) */}
     </View>
+    </DesktopFrame>
     </ActionSheetProvider>
     </GlassBackdropProvider>
     </BlurTargetCtx.Provider>
@@ -859,11 +881,14 @@ function DeepLinks() {
 function ContentArea({ children }: { children: React.ReactNode }) {
   const { theme, landscape } = useTheme();
   const insets = useSafeAreaInsets();
+  const { bar } = useColumns();
   const side = landscape;
-  const padL = landscape ? insets.left : 0;
+  const padL = bar || (landscape ? insets.left : 0);
   const padR = landscape ? insets.right + (side ? landDockStrip(theme.dock.mode) + theme.dock.style.margin * 2 : 0) : 0;
   return (
     <View style={{ flex: 1, paddingLeft: padL, paddingRight: padR }}>
+      {/* on a computer the words lie on a much larger picture: a thin veil keeps them readable */}
+      {bar && theme.style === 'glass' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.glassTint === 'dark' ? 'rgba(12,8,26,0.34)' : 'rgba(255,255,255,0.3)' }]} /> : null}
       <ScreenSizeProvider>{children}</ScreenSizeProvider>
     </View>
   );
@@ -987,15 +1012,22 @@ function ShakeToSkip() {
   return null;
 }
 
+// A window has no clock and no camera at its top: a little air there all the same, the players count on some
+const AIR = { top: 12, bottom: 0, left: 0, right: 0 };
+function Edges({ children }: { children: React.ReactNode }) {
+  return desktop ? <SafeAreaInsetsContext.Provider value={AIR}>{children}</SafeAreaInsetsContext.Provider> : <>{children}</>;
+}
+
 export default function App() {
   useState(freshScreen); // once per build of the screen, before anything below renders
   return (
     <GestureHandlerRootView style={{ flex: 1 }} {...rootTouch}>
       <SafeAreaProvider>
+        <Edges>
         <ScreenSizeProvider>
         <ThemeProvider>
           <PlayerProvider>
-            <ShakeToSkip />
+                  {desktop ? <DesktopKeys /> : <ShakeToSkip />}
             <NavProvider>
               {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
               <Boot>
@@ -1007,6 +1039,7 @@ export default function App() {
           </PlayerProvider>
         </ThemeProvider>
         </ScreenSizeProvider>
+        </Edges>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

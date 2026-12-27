@@ -16,6 +16,11 @@ export function setLove(l: Love | null) {
   kvSet('love', l);
   subs.forEach((f) => f());
 }
+// another device changed it (data/sync)
+export function reloadLove() {
+  cur = undefined;
+  subs.forEach((f) => f());
+}
 export function useLove(): Love | null {
   return useSyncExternalStore(
     (f) => {

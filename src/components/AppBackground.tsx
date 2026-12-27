@@ -1,3 +1,4 @@
+import { plainWeb } from '../desktop/bridge';
 import { isSkin, toonDark } from '../theme/skin';
 import { FallingSnow } from './kit/ToonSnow';
 import React, { useEffect } from 'react';
@@ -59,7 +60,7 @@ function VideoBg({ uri }: { uri: string }) {
 // giữ nguyên chỗ (màu nền, ảnh, cảnh trời sao), không còn bị thay bằng một mảng màu trơn.
 // live: chỉ bật lúc trang đang trượt (không chạy hiệu ứng thứ hai suốt lúc trang đứng yên cho đỡ tốn pin).
 // Video thì không phát bản thứ hai (tốn pin): dùng lớp phủ tối / sáng như trước.
-const scene = Platform.OS === 'web' ? null : (require('../theme/effects/Ambient') as typeof import('../theme/effects/Ambient'));
+const scene = plainWeb ? null : (require('../theme/effects/Ambient') as typeof import('../theme/effects/Ambient'));
 export function PageBackdrop({ live = false }: { live?: boolean }) {
   const { theme } = useTheme();
   const { type, uri, dim } = theme.background;

@@ -1,3 +1,4 @@
+import { plainWeb } from '../desktop/bridge';
 import React, { useMemo } from 'react';
 import { Platform, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -5,7 +6,7 @@ import { ICONS } from './FloatingDock';
 import type { TabId } from '../theme/types';
 import { DockGlyph } from './DockIcons';
 
-const skia = Platform.OS === 'web' ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
+const skia = plainWeb ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
 
 // Đĩa than (hệ toạ độ 24×24): đĩa đặc, một rãnh mảnh, lỗ giữa — các vòng khoét bằng luật tô chẵn lẻ
 const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;

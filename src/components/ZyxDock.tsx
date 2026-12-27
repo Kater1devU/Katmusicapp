@@ -1,3 +1,4 @@
+import { usePaneSize } from './ScreenSize';
 import { SnowLayer } from './kit/ToonSnow';
 // 11/12 (Tyson): the bar is redrawn after the Dot / Material mocks — a pill that holds every tab, Search included (the
 // small Search bar above it is gone). The chosen tab opens out: a filled pill with the tab's name sliding out beside
@@ -11,7 +12,7 @@ import { SnowLayer } from './kit/ToonSnow';
 //  - dock và thanh Search luôn hiện đủ, không thu khi cuộn
 // Chỉ dùng khi màn hình dọc; xoay ngang thì App dùng lại dock dạng thanh dọc
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { skinMode, toonEdge, solidChrome, isMinimal, mono } from '../theme/skin';
@@ -57,7 +58,7 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
   // Rim light only with real Liquid Glass (iOS 26+), which draws its own edge light; self-drawn glass has none (27/11: setting removed)
   const noRim = !hasLiquidGlass;
   const insets = useSafeAreaInsets();
-  const { width: W } = useWindowDimensions();
+  const { width: W } = usePaneSize();
   const reduced = useReducedMotion();
   const { M, H, R, B, GAP, SH, SGAP } = ZX;
   const bottom = zxBottom(insets.bottom);

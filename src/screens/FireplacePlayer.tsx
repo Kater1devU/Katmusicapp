@@ -11,10 +11,14 @@
 //   buttons  embroidered pillows lying flat on the rug (the room picture carries them; play / pause swaps)
 // Opening it from the mini player, a wooden door fills the screen and swings open into the room (Door below).
 // The room is laid out on a 390 × 844 stage scaled to cover the screen. Upright only.
+import { desktop } from '../desktop/bridge';
+import { useColumns, usePlayerLeft } from '../desktop/Frame';
+import { VolumeCorner } from '../desktop/VolumeCorner';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StatusBar, StyleSheet, View, Pressable } from 'react-native';
 import Animated, { FadeOutUp, ZoomIn, Easing, useAnimatedStyle, useDerivedValue, interpolate, useFrameCallback, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
-import { Blur, BlurMask, Canvas, Circle, FilterMode, Group, Image as SkImage, MipmapMode, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, useImage, vec } from '@shopify/react-native-skia';
+import { Blur, BlurMask, Canvas, Circle, FilterMode, Group, Image as SkImage, MipmapMode, Oval, Path, RadialGradient, Rect, Skia, Text as SkText, useFont, vec } from '@shopify/react-native-skia';
+import { usePicture } from '../components/usePicture';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap, hapticTick } from '../components/haptics';
@@ -24,7 +28,7 @@ import { PlayerDots } from '../components/MoreDots';
 import { Tap } from '../components/Tap';
 import { SmartImage } from '../components/Cover';
 import { QueueSheet } from '../components/QueueSheet';
-import { CloseZone, fireByPull, fireDoor, fireSolo, playerProgress, usePlayerTransition } from '../components/PlayerTransition';
+import { CloseZone, fireByPull, fireDoor, fireSolo, playerProgress, usePlayerTransition, Closable } from '../components/PlayerTransition';
 import { useSoundSheet } from '../components/SoundSheet';
 import { useScreenSize } from '../components/ScreenSize';
 import { getLiveRate } from '../player/fxEngine';
@@ -71,7 +75,7 @@ const PARTS = [
   { id: 1, src: require('../../assets/blocks/fp-part1.webp'), x: 26.33, y: 680.67, w: 55.67, h: 66.67, px: 54.5, py: 734.0 },
 ];
 function RoomPart({ part, time, dogAt, catAt, sleep }: { part: (typeof PARTS)[number]; time: SharedValue<number>; dogAt: SharedValue<number>; catAt: SharedValue<number>; sleep: SharedValue<number> }) {
-  const img = useImage(part.src);
+  const img = usePicture(part.src);
   const id = part.id;
   const tf = useDerivedValue(() => {
     const t = time.value;
@@ -115,6 +119,7 @@ function RoomPart({ part, time, dogAt, catAt, sleep }: { part: (typeof PARTS)[nu
 // ---- the stage (numbers from the approved mock, fireplace/build3.py)
 const SW = 390;
 const SH = 844;
+const SEEN = [42, 748]; // the part of its height that has something to read or press
 const FB = { x0: 86.9, y0: 440.1, x1: 293.7, y1: 572.1, fire: 553.9 }; // the firebox; fire = the flames' foot line
 // The cover sits in an opening ringed with bricks (Tyson 22/12, mock C). The ring is painted into the room picture in
 // the wall's own colour, grain and mortar; only the cover and the shadow under the top bricks are drawn here
@@ -338,9 +343,12 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   // ---- the stage scaled to cover the screen
   const W = win.width;
   const H = win.height;
-  const k = Math.max(W / SW, H / SH);
+  // A window on a computer can be much wider for its height than a phone: from the buttons at the top to the second row of
+  // pillows everything has to stay in sight, so there the room is made smaller and its walls go on at both sides
+  const cover = Math.max(W / SW, H / SH);
+  const k = desktop ? Math.min(cover, H / (SEEN[1] - SEEN[0])) : cover;
   const ox = (W - SW * k) / 2;
-  const oy = (H - SH * k) / 2;
+  const oy = desktop ? Math.min(0, Math.max(H - SH * k, H / 2 - ((SEEN[0] + SEEN[1]) / 2) * k)) : (H - SH * k) / 2;
   const at = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: ox + x * k, top: oy + y * k, width: w * k, height: h * k });
   const stageTf = useMemo(() => [{ translateX: ox }, { translateY: oy }, { scale: k }], [ox, oy, k]);
 
@@ -436,9 +444,9 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   const toon12 = useFont(require('../../assets/fonts/ZyxToon-Black.ttf'), 13);
   const titleFit = useMemo(() => (hand26 ? fitLine(hand26, title, TITLE_W, TITLE_MIN / TITLE_MAX) : null), [hand26, title]);
   const artistFit = useMemo(() => (toon12 ? fitLine(toon12, artist, 250, 0.8) : null), [toon12, artist]);
-  const room = useImage(art.room);
-  const logs = useImage(art.logs);
-  const knob = useImage(blocks ? BLOCK_ART.knob : null);
+  const room = usePicture(art.room);
+  const logs = usePicture(art.logs);
+  const knob = usePicture(blocks ? BLOCK_ART.knob : null);
 
   // ---- the time bar on the hearth
   const pos = useNow(stage.active, duration);
@@ -454,11 +462,13 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
     seekTo(v * duration);
     setTimeout(() => setScrub(null), 700);
   };
+  const left = usePlayerLeft();
+  const { player } = useColumns(); // a computer: the player stays open, so the place of the close button is free
   // the bar lies in perspective: a finger's x is read along the bar's own middle line
   const along = (px: number) => {
     'worklet';
     const l = FACE(TRACK.x0 / FW, 0.5)[0], rr = FACE(TRACK.x1 / FW, 0.5)[0];
-    return Math.min(1, Math.max(0, ((px - ox) / k - l) / (rr - l)));
+    return Math.min(1, Math.max(0, ((px - left - ox) / k - l) / (rr - l)));
   };
   const seekPan = usePanGesture({
     minDistance: 0,
@@ -637,7 +647,8 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
   };
 
   // ---- the way in and out: the door's timeline (PlayerTransition), and the pull-down that shuts it under the finger
-  const door = useDerivedValue(() => (reduced ? 1 : fireSolo.value ? fireDoor.value : Math.min(fireDoor.value, fireByPull(playerProgress.value))));
+  // (a column of its own on a computer is never opened: there the door has always gone)
+  const door = useDerivedValue(() => (reduced || player ? 1 : fireSolo.value ? fireDoor.value : Math.min(fireDoor.value, fireByPull(playerProgress.value))));
   const swing = useDerivedValue(() => {
     const x = Math.min(1, Math.max(0, door.value / 0.62));
     return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -676,6 +687,12 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
       <Animated.View style={[StyleSheet.absoluteFill, roomStyle]}>
       {/* the plain picture stays underneath until the canvas has decoded its own copy */}
       <Image source={art.room} style={at(0, 0, SW, SH)} />
+      {ox > 0.5 ? [-SW, SW].map((x) => (
+        <View key={x} style={at(x, 0, SW, SH)}>
+          <Image source={art.room} style={{ width: '100%', height: '100%', transform: [{ scaleX: -1 }] }} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(16,6,12,0.55)' }]} />
+        </View>
+      )) : null}
       {/* One canvas for the picture and everything that glows: light is mixed with the bricks and the wood ("screen"),
           and that only works on the same canvas. On a canvas of its own it lay over the room like fog (22/12) */}
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -853,9 +870,20 @@ export function FireplaceNowPlaying({ onClose }: { onClose: () => void }) {
           </Tap>
         </>
       ) : null}
+      <Closable>
       <Tap kind="button" radius={14} haptic="light" onPress={onClose} accessibilityLabel={t('common.close')} style={[at(22, 50, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }]}>
         <Ionicons name="chevron-down" size={22 * k} color="#FFFFFF" />
       </Tap>
+      </Closable>
+      <VolumeCorner
+        size={40 * k}
+        style={at(22, player ? 50 : 196, 40, 40)}
+        button={(muted, press) => (
+          <Tap kind="button" radius={14} haptic="light" onPress={press} accessibilityLabel={t('desk.volume')} style={{ flex: 1, borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={21 * k} color="#FFF1D8" />
+          </Tap>
+        )}
+      />
       <PlayerDots track={track} glyph={21 * k} style={[at(328, 50, 40, 40), { borderRadius: 14 * k, backgroundColor: 'rgba(0,0,0,0.25)' }]} />
       </Animated.View>
       {standby.on ? <Standby title={track.title} artist={artist} onExit={standby.exit} hole={{ x: ox + FB.x0 * k, y: oy + FB.y0 * k, w: (FB.x1 - FB.x0) * k, h: (FB.y1 - FB.y0 + 6) * k }} /> : null}
@@ -921,7 +949,7 @@ function Door({ door, swing, W, H }: { door: SharedValue<number>; swing: SharedV
   const shade = useDerivedValue(() => 0.55 * swing.value);
   const shape = useMemo(() => Skia.RRectXY(Skia.XYWHRect(0, 0, W, H), 45 * k, 45 * k), [W, H, k]);
   const blocks = useBlocks();
-  const wood = useImage(blocks ? BLOCK_ART.door : DOOR);
+  const wood = usePicture(blocks ? BLOCK_ART.door : DOOR);
   const dim = useAnimatedStyle(() => ({ opacity: 0.6 * (1 - swing.value) }));
   const frost = useDerivedValue(() => 1 - interpolate(door.value, [0.55, 1], [0, 1], 'clamp'));
   const flakes = useDerivedValue(() => {

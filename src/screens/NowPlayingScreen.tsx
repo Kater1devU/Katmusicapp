@@ -1,3 +1,10 @@
+import { useUserVolume } from '../player/userVolume';
+import { usePlayerLeft } from '../desktop/Frame';
+import { heldStill, usePickKeys } from '../desktop/Keys';
+import { desktop } from '../desktop/bridge';
+import { DrawFor } from '../desktop/drawFor';
+import { hasPicture, LookCurtain, LookPicture } from '../desktop/LookPicture';
+import { plainWeb } from '../desktop/bridge';
 import { skinMode, skinPalette, solidChrome } from '../theme/skin';
 import { ACCENTS } from '../theme/accents';
 import { useRenderProbe } from '../components/JankMonitor';
@@ -44,7 +51,7 @@ import { BeachNowPlaying } from './BeachPlayer';
 import { FrameNowPlaying } from './FramePlayer';
 import { MinimalNowPlaying } from './MinimalPlayer';
 import { FireplaceNowPlaying } from './FireplacePlayer';
-import { CartNowPlaying, ChestNowPlaying, DiscoNowPlaying } from './BlockPlayers';
+import { BalloonNowPlaying, BoatNowPlaying, CartNowPlaying, ChestNowPlaying, DiscoNowPlaying } from './BlockPlayers';
 import { LOOK_NAME, PLAYER_LOOKS, lookOf, turns } from '../player/looks';
 import { keepUpright, letTurn } from '../nav/upright';
 import type { PlayerLook } from '../theme/types';
@@ -130,7 +137,7 @@ const popPlayInk = () => (POP_DARK ? '#111111' : '#D4F25A');
 //  - lặp cả danh sách: sáng màu nhấn
 //  - lặp 1 bài: sáng màu nhấn + số 1 nằm chính giữa hình vuông
 const REPEAT_PATH = 'M4 12.5V8.5A3.5 3.5 0 0 1 7.5 5H18.5M15.5 2L18.5 5L15.5 8M20 11.5V15.5A3.5 3.5 0 0 1 16.5 19H5.5M8.5 22L5.5 19L8.5 16';
-const skia = Platform.OS === 'web' ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
+const skia = plainWeb ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
 // Mọi icon ở hàng dưới cùng dùng chung một cỡ khung để nhìn đều nhau
 const ICON = 24;
 const TITLE_SCALE = 0.72; // tên bài khi bay lên đầu (cạnh ảnh nhỏ) nhỏ lại còn chừng này
@@ -294,7 +301,7 @@ const PICK_SPRING = { duration: 420, dampingRatio: 0.86 };
 // next card), so two looks side by side each get their own ink.
 function setInk(theme: PlayerTheme & { colors: { glassTint: string } }, look: Look, tint: ReturnType<typeof useCoverTint>) {
   // vinyl and beach are always dark scenes with white ink, whatever the style
-  const scene = look === 'vinyl' || look === 'beach' || look === 'fireplace' || look === 'frame' || look === 'minimal' || look === 'cart' || look === 'disco' || look === 'chest';
+  const scene = look === 'vinyl' || look === 'beach' || look === 'fireplace' || look === 'frame' || look === 'minimal' || look === 'cart' || look === 'disco' || look === 'chest' || look === 'boat' || look === 'balloon';
   const th = { ...theme, player: { ...theme.player, look: scene ? 'vinyl' : look } };
   POP = theme.style === 'pop' && !scene;
   POP_DARK = POP && (tint ? tint.pop.dark : theme.colors.glassTint === 'dark');
@@ -313,6 +320,7 @@ const LookBody = React.memo(function LookBody({ look, onClose }: { look: Look; o
   usePlayerPick('track', 'isPlaying', 'shuffle', 'repeat', 'liked', 'loading', 'failed');
   setInk(theme, look, tint);
   return (
+      <DrawFor.Provider value={look}>
       <PlayerLookScope look={look}>
         {look === 'vinyl' ? (
           <VinylNowPlaying onClose={onClose} />
@@ -324,6 +332,10 @@ const LookBody = React.memo(function LookBody({ look, onClose }: { look: Look; o
           <DiscoNowPlaying onClose={onClose} />
         ) : look === 'chest' ? (
           <ChestNowPlaying onClose={onClose} />
+        ) : look === 'boat' ? (
+          <BoatNowPlaying onClose={onClose} />
+        ) : look === 'balloon' ? (
+          <BalloonNowPlaying onClose={onClose} />
         ) : look === 'frame' ? (
           <FrameNowPlaying
             onClose={onClose}
@@ -354,6 +366,7 @@ const LookBody = React.memo(function LookBody({ look, onClose }: { look: Look; o
           <ClassicNowPlaying onClose={onClose} />
         )}
       </PlayerLookScope>
+      </DrawFor.Provider>
   );
 });
 // What stands in a card until its player is built
@@ -365,7 +378,13 @@ function CardWait({ size }: { size: number }) {
     </View>
   );
 }
+let someShown = false; // a player has been on screen since the app was opened
 const LookCard = React.memo(function LookCard({ look, i, picking, live, ready, zoom, page, drag, w, h, onClose }: { look: Look; i: number; picking: boolean; live: boolean; ready: boolean; zoom: { value: number }; page: { value: number }; drag: { value: number }; w: number; h: number; onClose: () => void }) {
+  // a computer: this player takes the place of another one, so its picture stands in front while it is built
+  const curtain = useRef(!!desktop && hasPicture(look) && (someShown || !ready)).current && ready;
+  useEffect(() => {
+    if (live) someShown = true;
+  }, [live]);
   const st = useAnimatedStyle(() => {
     const z = zoom.value;
     const k = 1 - PICK_SHRINK * z;
@@ -373,15 +392,25 @@ const LookCard = React.memo(function LookCard({ look, i, picking, live, ready, z
     const pos = page.value - drag.value / Math.max(step, 1);
     return {
       borderRadius: 44 * z,
-      transform: [{ translateX: z > 0.001 ? (i - pos) * step : 0 }, { translateY: -h * PICK_LIFT * z }, { scale: k }],
+      // to the very end of the zoom each card keeps its own place: all at 0, the last one lay over the chosen one for a moment
+      transform: [{ translateX: picking ? (i - pos) * step : 0 }, { translateY: -h * PICK_LIFT * z }, { scale: k }],
     };
   });
   return (
-    <RAnimated.View pointerEvents={live ? 'auto' : 'none'} renderToHardwareTextureAndroid={picking} style={[StyleSheet.absoluteFill, picking && { overflow: 'hidden', backgroundColor: '#151515', borderCurve: 'continuous' }, st]}>
-      <RestingPlayer rest={picking}>{ready ? <LookBody look={look} onClose={onClose} /> : <CardWait size={Math.min(w, h) * 0.7} />}</RestingPlayer>
+    <RAnimated.View pointerEvents={live ? 'auto' : 'none'} renderToHardwareTextureAndroid={picking} style={[StyleSheet.absoluteFill, picking && { overflow: 'hidden', backgroundColor: '#151515', borderCurve: 'continuous' }, picking && desktop && { boxShadow: '0px 0px 0px 1.5px rgba(255,255,255,0.18)' }, st]}>
+      <RestingPlayer rest={picking}>{ready ? <LookBody look={look} onClose={onClose} /> : desktop && hasPicture(look) ? <LookPicture look={look} /> : <CardWait size={Math.min(w, h) * 0.7} />}</RestingPlayer>
+      {curtain ? <LookCurtain look={look} /> : null}
     </RAnimated.View>
   );
 });
+
+function PickStep({ name, off, label, onPress }: { name: 'chevron-back' | 'chevron-forward'; off: boolean; label: string; onPress: () => void }) {
+  return (
+    <Tap kind="button" radius={20} disabled={off} onPress={onPress} accessibilityLabel={label} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)', opacity: off ? 0.3 : 1 }}>
+      <Ionicons name={name} size={20} color="#FFFFFF" />
+    </Tap>
+  );
+}
 
 // Màn player: chọn bố cục. Kiểu Đĩa than (màn dọc) là một component RIÊNG chỉ có đúng những gì nó cần — trước đây nó nằm chung
 // trong player thường nên mỗi lần vẽ lại phải chạy cả ~30 hook / hiệu ứng của bố cục thường (~50ms trên luồng JS mỗi lần)
@@ -434,7 +463,7 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
       took.current = [];
       return;
     }
-    if (busy) return;
+    if (busy || desktop) return; // on a computer the cards are pictures (desktop/LookPicture.tsx)
     const next = looks.filter((l) => l !== looks[sel] && !built.includes(l)).sort((a, b) => Math.abs(looks.indexOf(a) - mid) - Math.abs(looks.indexOf(b) - mid))[0];
     if (!next) return;
     const id = setTimeout(() => {
@@ -462,6 +491,7 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   }, [upright, stage.active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = useCallback(() => {
+    if (!heldStill()) return;
     page.value = sel;
     drag.value = 0;
     setMid(sel);
@@ -471,7 +501,10 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
     zoom.value = withSpring(1, PICK_SPRING);
     crumb('player: giữ lâu → mở bộ chọn kiểu player');
   }, [sel, move]); // eslint-disable-line react-hooks/exhaustive-deps
+  // on the way out: presses are not taken any more, and the picker shuts even if the zoom never reports its end
+  const leaving = useRef<ReturnType<typeof setTimeout> | null>(null);
   const go = (i: number) => {
+    if (leaving.current) return;
     const to = Math.max(0, Math.min(n - 1, i));
     if (to !== mid) Haptics.selectionAsync().catch(() => {});
     setMid(to);
@@ -479,16 +512,24 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
     page.value = withSpring(to, { duration: 350, dampingRatio: 0.86 });
   };
   const choose = (i: number) => {
+    if (leaving.current) return;
     const look = looks[Math.max(0, Math.min(n - 1, i))];
     move(0); // nothing more is built on the way out
-    setBuilt((b) => (b.includes(look) || look === looks[sel] ? b : [...b, look]));
+    if (!desktop) setBuilt((b) => (b.includes(look) || look === looks[sel] ? b : [...b, look]));
     // the new look goes into the theme only once the zoom has ended: a theme change re-renders every screen
     // (~200 ms of JS, log 20/12 21:58), which used to land in the middle of the zoom
     zoom.value = withSpring(0, PICK_SPRING, () => {
       scheduleOnRN(finish, look);
     });
+    leaving.current = setTimeout(() => finish(look), 1100);
   };
+  const playerLeft = usePlayerLeft();
+  // a computer: the arrow keys and the wheel go through the players, Enter takes the one in the middle, Escape leaves
+  usePickKeys(picking, { go: (d) => go(mid + d), choose: () => choose(mid), leave: () => (setMid(sel), (page.value = withSpring(sel, { duration: 350, dampingRatio: 0.86 })), choose(sel)) });
   const finish = (look: Look) => {
+    if (!leaving.current) return;
+    clearTimeout(leaving.current);
+    leaving.current = null;
     if (look !== picked) {
       setPlayerLook(look);
       crumb(`player: đổi kiểu → ${look}`);
@@ -551,7 +592,8 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
                 accessibilityRole="button"
                 accessibilityLabel={`${t('settings.playerLook')}: ${t(LOOK_NAME[looks[mid]])}`}
                 onPress={(e) => {
-                  const x = e.nativeEvent.pageX;
+                  if (!heldStill()) return; // a mouse that pulled the cards also ends in a press
+                  const x = e.nativeEvent.pageX - playerLeft;
                   if (x < W / 2 - cardW / 2) go(mid - 1);
                   else if (x > W / 2 + cardW / 2) go(mid + 1);
                   else choose(mid);
@@ -566,6 +608,18 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
                 <View key={l} style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: i === mid ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.35)' }} />
               ))}
             </View>
+            {desktop && (
+              <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: midY + cardH / 2 + 40, alignItems: 'center', gap: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <PickStep name="chevron-back" off={mid === 0} label={t('desk.pickPrev')} onPress={() => go(mid - 1)} />
+                  <Tap kind="button" radius={20} onPress={() => choose(mid)} style={{ height: 40, paddingHorizontal: 24, borderRadius: 20, justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
+                    <Text style={{ color: '#111111', fontSize: 14, fontWeight: '700' }}>{t('desk.pick')}</Text>
+                  </Tap>
+                  <PickStep name="chevron-forward" off={mid === n - 1} label={t('desk.pickNext')} onPress={() => go(mid + 1)} />
+                </View>
+                <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>{t('desk.pickHint')}</Text>
+              </View>
+            )}
           </RAnimated.View>
         )}
       </View>
@@ -1472,7 +1526,7 @@ const ProgressBar = React.memo(function ProgressBar({
 
 // Âm lượng: tự giữ giá trị của mình, kéo chỉ vẽ lại thanh này
 const VolumeBar = React.memo(function VolumeBar({ vertical = false }: { vertical?: boolean }) {
-  const [vol, setVol] = useState(() => (musicSupported ? audio().getUserVolume() : 1));
+  const [vol, setVol] = useUserVolume();
   const onVolume = (v: number) => {
     setVol(v);
     if (musicSupported) audio().setUserVolume(v);

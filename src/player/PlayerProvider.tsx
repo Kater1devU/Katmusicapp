@@ -1,3 +1,4 @@
+import { isLocalFile } from '../desktop/bridge';
 import React, { createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Image, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -7,6 +8,7 @@ import { audio, musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { sleepBlocksCrossfade, sleepTick } from './sleepTimer';
 import { bigThumb } from '../components/Cover';
 import { pushWidget } from './widget';
+import { onSynced, startSync } from '../data/sync';
 import { getLikedIds, PlayContext, recordPlay, setLastPlaySecs, setLiked as saveLiked } from '../data/db';
 import { localUri } from '../data/downloads';
 import { Image as ExpoImage } from 'expo-image';
@@ -169,6 +171,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState<Repeat>('off');
   const [liked, setLiked] = useState<Set<string>>(() => getLikedIds());
+  useEffect(() => {
+    startSync();
+    return onSynced(() => setLiked(getLikedIds()));
+  }, []);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [emergeFrom, setEmergeFrom] = useState<{ cx: number; cy: number } | null>(null);
   const [autoplay, setAutoplayState] = useState(true);
@@ -265,7 +271,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
       const uri = await resolveUrl(t.id);
       if (id !== reqId.current) return; // đã bấm bài khác
-      flog(`có link sau ${Date.now() - t0}ms${uri.startsWith('file:') ? ' (bài đã tải)' : ''}`, 'music');
+      flog(`có link sau ${Date.now() - t0}ms${isLocalFile(uri) ? ' (bài đã tải)' : ''}`, 'music');
       // Bài ngay trước trong hàng đợi (nếu đã có link) cũng được xếp vào trình phát, để nút Bài trước ở màn hình khoá dùng được
       const q = queueRef.current;
       const k = q.findIndex((x) => x.qid === t.qid);

@@ -5,12 +5,14 @@
 // The sheets are big. They are unpacked once (on the JS thread) and copied once to the GPU; drawing then only reads
 // GPU memory. Handing the packed image to the shader made the phone unpack it over and over: 150 ms a frame.
 // If the phone still cannot keep up (fullClock's usePlain), the sheet is shown as an ordinary picture, pose by pose.
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Canvas, ImageShader, Rect, Shader, Skia, useImage, type SkImage } from '@shopify/react-native-skia';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
+import { Canvas, FilterMode, ImageShader, MipmapMode, Rect, Shader, Skia, useImage, type SkImage } from '@shopify/react-native-skia';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { usePlain } from '../player/fullClock';
+import { useWebImage } from '../desktop/webImages';
+import { isGreyDots, markMissing } from './Cover';
 
 const EFFECT = Skia.RuntimeEffect.Make(`
 uniform shader img;
@@ -22,6 +24,7 @@ uniform float reach;   // sheet pixels at full motion
 uniform float cols;
 uniform float f;       // pose
 uniform float a;       // how far on the way to the next one
+uniform float pad;     // how close to a pose's edge may be read
 
 float2 at(float n) { return float2(mod(n, cols), floor(n / cols)); }
 float2 motion(float2 q) {
@@ -32,9 +35,9 @@ half4 main(float2 p) {
   float2 q = p * scale;
   float2 v = motion(q);
   v = motion(q - a * v);
-  float2 hi = cell - 0.5;
-  half4 A = img.eval(at(f) * cell + clamp(q - a * v, float2(0.5), hi));
-  half4 B = img.eval(at(f + 1.0) * cell + clamp(q + (1.0 - a) * v, float2(0.5), hi));
+  float2 hi = cell - pad;
+  half4 A = img.eval(at(f) * cell + clamp(q - a * v, float2(pad), hi));
+  half4 B = img.eval(at(f + 1.0) * cell + clamp(q + (1.0 - a) * v, float2(pad), hi));
   return mix(A, B, half(a));
 }
 `);
@@ -49,6 +52,7 @@ type Props = {
   width: number;
   height: number;
   clock: SharedValue<number>; // ms
+  fine?: boolean; // drawn much smaller than its sheet on a computer (its poses must have an empty border)
 };
 
 // which pose, and how far to the next: the poses are 1/30 s apart
@@ -82,6 +86,11 @@ export function PlainSprite({ sheet, cols, frames, width, height, clock }: Omit<
 }
 
 type Size = { w: number; h: number };
+// On a computer (web drawing) every canvas has a GPU context of its own: a texture made outside it cannot be shown in it
+const SHARED_GPU = Platform.OS !== 'web';
+// The pictures are made for a phone (three pixels to a point). A computer has one or two, and shows them much smaller than
+// they are: read point by point they glitter and go in steps when they move slowly, so there they come in smaller sizes too
+export const FINE = SHARED_GPU ? undefined : { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 // Unpacking a big picture takes a tenth of a second or more: one at a time, with room for taps in between
 let queue: Promise<void> = Promise.resolve();
 const inTurn = (job: () => void) => {
@@ -93,7 +102,7 @@ const inTurn = (job: () => void) => {
   }, 60)));
 };
 // a picture (of the app, or at an address) as a GPU texture, made once; null size until it is there
-export function useGpuImage(source: number | string | null, onError?: () => void) {
+function usePhoneImage(source: number | string | null, onError?: () => void) {
   const tex = useSharedValue<SkImage | null>(null);
   const [size, setSize] = useState<Size | null>(null);
   const packed = useImage(source, onError);
@@ -143,22 +152,36 @@ export function useGpuImage(source: number | string | null, onError?: () => void
   );
   return { tex, size };
 }
-export type GpuImage = ReturnType<typeof useGpuImage>;
+// the same on a computer, see desktop/webImages.ts
+function useComputerImage(source: number | string | null, onError?: () => void): ReturnType<typeof usePhoneImage> {
+  const { pic, tex } = useWebImage(source, (got) => {
+    const dots = !!got && typeof source === 'string' && isGreyDots(got.w, got.h);
+    if (dots) markMissing(source);
+    if (dots || !got) onError?.();
+    return dots;
+  });
+  const w = pic?.w ?? 0;
+  const h = pic?.h ?? 0;
+  return { tex, size: useMemo(() => (w ? { w, h } : null), [w, h]) };
+}
+export const useGpuImage = SHARED_GPU ? usePhoneImage : useComputerImage;
+export type GpuImage = ReturnType<typeof usePhoneImage>;
 
 // a sprite inside somebody else's canvas; draws nothing until its pictures are there
-export function SpriteRect({ sheet, motion, cols, frames, reach, cell, width, height, clock }: Omit<Props, 'sheet' | 'motion'> & { sheet: GpuImage; motion: GpuImage }) {
+export function SpriteRect({ sheet, motion, cols, frames, reach, cell, width, height, clock, fine }: Omit<Props, 'sheet' | 'motion'> & { sheet: GpuImage; motion: GpuImage }) {
   const [cw, ch] = cell;
   const mw = motion.size ? motion.size.w / cols : 1;
   const mh = motion.size ? motion.size.h / Math.ceil(frames / cols) : 1;
+  const pad = fine && FINE ? 2.5 : 0.5;
   const uniforms = useDerivedValue(() => {
     const { f, a } = poseAt(clock.value, frames);
-    return { cell: [cw, ch], mcell: [mw, mh], scale: [cw / width, ch / height], reach, cols, f, a };
-  }, [cw, ch, mw, mh, width, height, reach, cols, frames]);
+    return { cell: [cw, ch], mcell: [mw, mh], scale: [cw / width, ch / height], reach, cols, f, a, pad };
+  }, [cw, ch, mw, mh, width, height, reach, cols, frames, pad]);
   if (!sheet.size || !motion.size || !EFFECT) return null;
   return (
     <Rect x={0} y={0} width={width} height={height}>
       <Shader source={EFFECT} uniforms={uniforms}>
-        <ImageShader image={sheet.tex} fit="none" rect={{ x: 0, y: 0, width: sheet.size.w, height: sheet.size.h }} />
+        <ImageShader image={sheet.tex} fit="none" sampling={fine ? FINE : undefined} rect={{ x: 0, y: 0, width: sheet.size.w, height: sheet.size.h }} />
         <ImageShader image={motion.tex} fit="none" rect={{ x: 0, y: 0, width: motion.size.w, height: motion.size.h }} />
       </Shader>
     </Rect>

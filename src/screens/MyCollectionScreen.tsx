@@ -7,8 +7,8 @@ import { skinMode, toonEdge } from '../theme/skin';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../theme/ThemeProvider';
 import { landDockStrip } from '../components/layout';
-import { useScreenSize } from '../components/ScreenSize';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View, StatusBar } from 'react-native';
+import { useScreenSize, usePaneSize } from '../components/ScreenSize';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View, StatusBar } from 'react-native';
 import { Modal } from '../components/kit/Modal';
 import { PopButtons, PopHero, PopRow, PopTitle, PopupSheet, usePopLook } from '../components/kit/Popup';
 import { Text } from '../components/T';
@@ -397,7 +397,7 @@ function LibrarySheet({ visible, forPlace, onClose, onAdd }: { visible: boolean;
 // song plays it with the rest of the list queued after it
 function ListPopup({ item, onClose }: { item: CollectionList | null; onClose: () => void }) {
   const t = useT();
-  const { height } = useWindowDimensions();
+  const { height } = usePaneSize();
   const { track, playTrack } = usePlayerPick('track', 'playTrack');
   const [songs, setSongs] = useState<Track[]>([]);
   const [status, setStatus] = useState<'loading' | 'done' | 'error'>('loading');

@@ -14,6 +14,9 @@ import { useProfile } from '../data/profile';
 import { useStreak, type BorderId } from '../data/streak';
 import { noteStreak } from '../data/alexEyes';
 import { openAccountDrawer } from './AccountDrawer';
+import { desktop } from '../desktop/bridge';
+import { useColumns } from '../desktop/Frame';
+import { requestTab } from '../nav/homeEvents';
 import { Tap } from './Tap';
 import { AvatarFrame } from './AvatarFrame';
 import { useFrame, type FrameId } from '../data/frames';
@@ -67,8 +70,9 @@ export function StreakAvatar({ size = 44, badge = true }: { size?: number; badge
   const s = useStreak();
   const frame = useFrame();
   React.useEffect(() => noteStreak(s.current), [s.current]); // the streak grew: Alex is pleased (data/alexEyes.ts)
+  if (useColumns().bar) return null; // the sidebar has it
   return (
-    <Tap kind="button" radius={size / 2} onPress={openAccountDrawer} hitSlop={6} accessibilityLabel={t('lib.account')} style={{ width: size, height: size }}>
+    <Tap kind="button" radius={size / 2} onPress={desktop ? () => requestTab('settings') : openAccountDrawer} hitSlop={6} accessibilityLabel={t('lib.account')} style={{ width: size, height: size }}>
       <RingAvatar size={size} ring={s.border} frame={frame} animated uri={profile.avatar} color={profile.avatarColor} initial={profile.name.slice(0, 1).toUpperCase()} />
       {badge && s.current > 0 && (
         <View style={[styles.badge, { backgroundColor: theme.colors.bg, borderColor: s.listenedToday ? '#FF9500' : theme.colors.textSecondary }]}>

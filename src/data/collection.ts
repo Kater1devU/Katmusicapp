@@ -74,6 +74,11 @@ function write(next: (CollectionItem | null)[]) {
   kvSet(KEY, next);
   subs.forEach((f) => f());
 }
+// another device changed it (data/sync)
+export function reloadCollection() {
+  slots = null;
+  subs.forEach((f) => f());
+}
 export const getCollection = () => read();
 export function useCollection(): (CollectionItem | null)[] {
   return useSyncExternalStore(

@@ -37,7 +37,7 @@ export function RecentCard({ title, subtitle, pill, thumb, art, icon, iconBg, on
     <Tap kind="card" radius={tray ? R + TRAY_PAD : R} onPress={onPress} onLongPress={onLongPress} style={[{ width: tray ? w + TRAY_PAD * 2 : w }, tray]}>
       <View style={[styles.art, { width: w, height: h }, edge]}>
         <View style={[StyleSheet.absoluteFill, { borderRadius: R - (edge.borderWidth ?? 0), overflow: 'hidden', backgroundColor: iconBg ? greyTile(iconBg)[0] : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }]}>
-          {art ? <Image source={art} style={StyleSheet.absoluteFill} /> : thumb ? <SmartImage url={thumb} size={Math.round(H * PixelRatio.get())} style={StyleSheet.absoluteFill} /> : <Ionicons name={icon ?? 'musical-notes'} size={40} color={iconBg ? greyTile(iconBg)[1] : theme.colors.textSecondary} />}
+          {art ? <Image source={art} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} /> : thumb ? <SmartImage url={thumb} size={Math.round(H * PixelRatio.get())} style={StyleSheet.absoluteFill} /> : <Ionicons name={icon ?? 'musical-notes'} size={40} color={iconBg ? greyTile(iconBg)[1] : theme.colors.textSecondary} />}
         </View>
       </View>
       <Text numberOfLines={1} style={[styles.title, { color: theme.colors.text }]}>{title}</Text>

@@ -6,8 +6,9 @@
 // For you = songs picked from the radios of the artists you play most (the same picker as Autoplay, music/recommend);
 // (the list below has no panel behind it since 08/12)
 // Hot = this week's chart of your region (Home's trending source); Recent = what you played lately.
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { usePaneSize } from '../ScreenSize';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Image } from '../kit/Img';
 import { Text } from '../T';
 import { Ionicons } from '@expo/vector-icons';
@@ -104,7 +105,7 @@ export function SearchDiscover({ availW }: { availW?: number } = {}) {
   const { theme } = useTheme();
   const t = useT();
   const reduced = useReducedMotion();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = usePaneSize();
   const songMenu = useSongMenu();
   const { text, textSecondary } = theme.colors;
   const { tab, setTab, cur, items, go } = useDiscover();
@@ -204,7 +205,7 @@ export function SearchDiscover({ availW }: { availW?: number } = {}) {
 // The upright rail of rotated words is not used here, and a card's caption is plain text (no pill over the picture).
 const TABS: Tab[] = ['taste', 'hot', 'recent'];
 const GRID = 8;
-export function DiscoverSide({ d }: { d: Discover }) {
+export function DiscoverSide({ d, bare }: { d: Discover; bare?: boolean /* only the switch */ }) {
   const { theme } = useTheme();
   const t = useT();
   const { text, textSecondary } = theme.colors;
@@ -213,7 +214,7 @@ export function DiscoverSide({ d }: { d: Discover }) {
   const mat = skinMode.id === 'material';
   const track = dot ? { backgroundColor: L.dn, boxShadow: L.dnShadow } : mat ? { backgroundColor: L.tonal } : { backgroundColor: theme.colors.surface };
   const knob = dot ? { backgroundColor: L.knob, boxShadow: L.knobShadow } : mat ? { backgroundColor: theme.colors.accent } : { backgroundColor: theme.colors.skeleton };
-  const rest = d.items.slice(GRID, GRID + 12);
+  const rest = bare ? [] : d.items.slice(GRID, GRID + 12);
   return (
     <View style={{ marginTop: 12 }}>
       <View style={[styles.seg, track]}>
@@ -241,14 +242,34 @@ export function DiscoverSide({ d }: { d: Discover }) {
   );
 }
 
-export function DiscoverGrid({ d, availW }: { d: Discover; availW: number }) {
+// On a computer: the switch, then every item of the tab as cover cards, as many beside each other as fit
+export function DiscoverWide({ d, width }: { d: Discover; width: number }) {
+  // nothing learnt about your taste yet: what is popular instead of an empty box
+  const moved = useRef(false);
+  useEffect(() => {
+    if (moved.current || d.tab !== 'taste' || !Array.isArray(d.cur)) return;
+    moved.current = true;
+    if (!d.cur.length) d.setTab('hot');
+  }, [d]);
+  return (
+    <View>
+      <View style={{ maxWidth: 380 }}>
+        <DiscoverSide d={d} bare />
+      </View>
+      <View style={{ height: 14 }} />
+      <DiscoverGrid d={d} availW={width} cols={Math.max(2, Math.floor((width + 12) / 178))} />
+    </View>
+  );
+}
+
+export function DiscoverGrid({ d, availW, cols = 2 }: { d: Discover; availW: number; cols?: number }) {
   const { theme } = useTheme();
   const t = useT();
   const { textSecondary } = theme.colors;
   const GAP = 10;
-  const w = Math.max(96, Math.floor((availW - GAP) / 2));
+  const w = Math.max(96, Math.floor((availW - GAP * (cols - 1)) / cols));
   const h = Math.round(Math.min(w * 1.12, 176));
-  const grid = d.items.slice(0, GRID);
+  const grid = d.items.slice(0, cols > 2 ? Math.min(20, Math.max(cols * 2, Math.floor(d.items.length / cols) * cols)) : GRID);
   if (d.cur === undefined)
     return (
       <View style={[styles.skel, { height: h, backgroundColor: theme.colors.skeleton }]}>

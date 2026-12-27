@@ -1,5 +1,6 @@
 // Data the Home blocks and the section pages (··· on a Home block) share: YouTube Music shelves loaded once and
 // kept for 30 minutes, the disk-cached loader hook, the Trending chart, and the artist lookup by name.
+import { countryName } from './country';
 import { useEffect, useState } from 'react';
 import { loadTrendingSummed, trendingId, loadTrendingWeek } from './trending';
 import { cacheGet, cacheSet } from './db';
@@ -119,6 +120,15 @@ async function loadTrendingIn(range: TrendingRange, region: TrendingRegion): Pro
   if (range === 'week') {
     const songs = cards.filter((c) => c.song).map((c) => toTrack(c.song!));
     if (songs.length) return { title: '', songs }; // tên hiển thị lấy từ bộ chữ (home.topWeekSongs)
+    // 27/12: YouTube Music's Charts page often answers with a notice instead of charts. Then a "Top 100" playlist of
+    // the country, under its own name
+    const q = region === 'VN' ? 'top 100 bài hát việt nam thịnh hành' : region === 'ZZ' ? 'top 100 songs global' : `top 100 songs ${countryName(region)}`;
+    const found = await ytmusic().searchPlaylists(q, region === 'ZZ' ? '' : region);
+    const top = found.find((c) => /top|hot|trending|thịnh hành/i.test(c.title)) ?? found[0];
+    if (top) {
+      const col = await ytmusic().getCollection('playlist', top.id);
+      if (col.songs.length >= 5) return { title: top.title, playlistId: top.id, songs: col.songs.slice(0, 50).map(toTrack) };
+    }
   }
   return null;
 }

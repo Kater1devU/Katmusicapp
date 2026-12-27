@@ -1,0 +1,24 @@
+# Kat for Windows. Runs only when asked: GitHub → Actions → "Kat desktop" → Run workflow.
+# The result is a folder (downloaded as a zip): unpack it anywhere, for example D:\KatDesktop, and open Kat.exe.
+name: Kat desktop
+on: workflow_dispatch
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node desktop/prepare.js
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kat-desktop
+          path: desktop/out/win-unpacked
+          retention-days: 14

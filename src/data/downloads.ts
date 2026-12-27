@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { plainWeb } from '../desktop/bridge';
 import type { Track } from './mock';
 import { getDownloadedTracks, getDownloads, kvGet, kvSet, setDownload } from './db';
 import { ytmusic } from '../music/lazy';
@@ -46,7 +46,7 @@ export function downloadState(id: string): DownloadState {
 
 // Đường dẫn file đã tải (null nếu chưa tải, hoặc file đã mất)
 export function localUri(id: string): string | null {
-  if (Platform.OS === 'web') return null;
+  if (plainWeb) return null;
   const name = known().get(id);
   if (!name) return null;
   try {
@@ -91,7 +91,7 @@ function knownCovers() {
 }
 // the saved cover of a picture address, or null
 export function localCover(thumb?: string | null): string | null {
-  if (!thumb || Platform.OS === 'web') return null;
+  if (!thumb || plainWeb) return null;
   const name = coverKey(thumb);
   if (!knownCovers().has(name)) return null;
   const hit = uriOf.get(name);
@@ -105,7 +105,7 @@ export function localCover(thumb?: string | null): string | null {
   }
 }
 async function saveCover(t: Track): Promise<boolean> {
-  if (!t.thumb || Platform.OS === 'web') return false;
+  if (!t.thumb || plainWeb) return false;
   const name = coverKey(t.thumb);
   if (knownCovers().has(name)) return true;
   const { thumbCandidates } = require('../components/Cover') as typeof import('../components/Cover');
@@ -125,7 +125,7 @@ async function saveCover(t: Track): Promise<boolean> {
 }
 let backfilling = false;
 async function backfillCovers() {
-  if (backfilling || Platform.OS === 'web') return;
+  if (backfilling || plainWeb) return;
   backfilling = true;
   try {
     const { isOnline } = require('./net') as typeof import('./net');
@@ -146,7 +146,7 @@ async function backfillCovers() {
 }
 
 export async function download(t: Track): Promise<boolean> {
-  if (Platform.OS === 'web' || busy.has(t.id) || known().has(t.id)) return known().has(t.id);
+  if (plainWeb || busy.has(t.id) || known().has(t.id)) return known().has(t.id);
   busy.add(t.id);
   emit();
   try {
@@ -270,7 +270,7 @@ export function batchOf(key: string): Batch | null {
   return batches.get(key) ?? null;
 }
 export async function downloadAll(key: string, tracks: Track[], label: string) {
-  if (Platform.OS === 'web' || batches.has(key)) return;
+  if (plainWeb || batches.has(key)) return;
   const todo = tracks.filter((t) => !known().has(t.id));
   if (!todo.length) return;
   const b: Batch = { done: 0, failed: 0, total: todo.length, cancelled: false };

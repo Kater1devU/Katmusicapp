@@ -44,6 +44,8 @@ import { MotionSprite } from '../../components/MotionSprite';
 import { useFullClock } from '../../player/fullClock';
 import { ACTOR_FRAMES, LEAVES, SCENE_DATA, WATER } from './blocksScenes';
 import { BLOCKS_NIGHT_BASE, BLOCKS_PARTS, blocksLayout, blocksPicture, blocksScene, type BlocksSceneId, FIRE_COLORS, fireLevel, IH, IW } from './blocks';
+import { SeasonAir, SeasonDecor } from './Season';
+import { useSeason } from '../../data/seasons';
 import { smokeUniformColors } from '../smokeTones';
 import { useCoverTint } from '../coverTint';
 
@@ -100,7 +102,7 @@ function pickEffect(theme: ReturnType<typeof useTheme>['theme']): React.ReactEle
   if (theme.preset === 'meteor' && on.meteor) return <MeteorShower level={theme.effects.meteorLevel ?? 1} />;
   if (theme.preset === 'starry' && on.starry) return <StarryDrift />;
   if (theme.preset === 'aurora' && on.aurora) return <AuroraRibbons />;
-  if (theme.preset === 'blocks' && on.blocks && !onMedia) { const sc = blocksScene(theme.effects); return sc === 'cabin' ? <BlocksScene /> : <BlocksSceneFx scene={sc} />; }
+  if (theme.preset === 'blocks' && on.blocks && !onMedia) { const sc = blocksScene(theme.effects); return <>{sc === 'cabin' ? <BlocksScene /> : <BlocksSceneFx scene={sc} />}<SeasonLayer own={sc === 'cabin' ? null : sc} /></>; }
   // Khói phủ kín nền nên chỉ chạy khi nền là màu của bộ (người dùng đặt ảnh / video thì để thấy ảnh của họ)
   if (theme.preset === 'smoke' && on.smoke && !onMedia) return <SmokeSky live />;
   return null;
@@ -124,7 +126,12 @@ export function ThemeScene() {
 function BlocksStill() {
   const { theme } = useTheme();
   const love = !!useLove();
-  return <Image pointerEvents="none" source={blocksPicture(theme.effects, love)} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />;
+  return (
+    <>
+      <Image pointerEvents="none" source={blocksPicture(theme.effects, love)} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />
+      <SeasonDecor />
+    </>
+  );
 }
 
 function SvgScene() {
@@ -298,7 +305,6 @@ function BlocksSceneFx({ scene }: { scene: Exclude<BlocksSceneId, 'cabin'> }) {
       {scene === 'sakura' && LEAVES.map((l, i) => <SceneLeaves key={i} leaf={l} i={i} />)}
       <SceneActor scene={scene} love={love} />
       <SceneParticles scene={scene} love={love} />
-      <SceneFlakes scene={scene} />
     </>
   );
 }
@@ -329,6 +335,20 @@ function SceneActor({ scene, love }: { scene: Exclude<BlocksSceneId, 'cabin'>; l
       <MotionSprite key={strip.sheet} sheet={strip.sheet} motion={strip.motion} cell={[x1 - x0, y1 - y0]} cols={strip.cols} frames={ACTOR_FRAMES} reach={8} width={(x1 - x0) * k} height={(y1 - y0) * k} clock={clock} />
     </View>
   );
+}
+// a holiday's decorations and its air; on other days the scene's own snow, petals or motes of light
+function SeasonLayer({ own }: { own: Exclude<BlocksSceneId, 'cabin'> | null }) {
+  const season = useSeason();
+  if (!season) return own ? <SceneFlakes scene={own} /> : null;
+  return (
+    <>
+      <SeasonDecor />
+      <SeasonFlakes season={season} />
+    </>
+  );
+}
+function SeasonFlakes({ season }: { season: NonNullable<ReturnType<typeof useSeason>> }) {
+  return <SeasonAir season={season} clock={useSceneClock()} />;
 }
 const useSceneClock = () => useFullClock(useContext(RunningContext));
 function SceneParticles({ scene, love }: { scene: Exclude<BlocksSceneId, 'cabin'>; love: boolean }) {

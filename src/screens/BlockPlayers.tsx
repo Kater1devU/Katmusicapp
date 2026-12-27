@@ -1,12 +1,16 @@
-// Three block-world players (26/12), all with our own pictures (rendered by our block renderer, assets/players):
+// The block-world players (26/12), all with our own pictures (rendered by our block renderer, assets/players):
 //   cart   a mine cart runs along a rail through a meadow; the ground is cut open below and the buttons lie in the rock.
 //          The day passes with the song: morning when it starts, sunset, night at its end. Tap the cart: it hops
 //   disco  a music hall: the cover turns on a big record, the two of them dance, the floor lights up on the beat
 //   chest  an open chest: the next songs are items (tap one to play it), the volume is ten hearts, the time an XP bar
 // What moves is drawn by one GPU canvas per player (BlockScenes.tsx); the views on top stand still.
+//   boat     a boat on a lake at sunset, the lake cut open below (27/12). The cover is a kite. Tap the boat: a fish jumps
+//   balloon  a hot-air balloon that climbs with the song, from a valley to the moon (27/12). Tap it: the burner fires
 // All of it stands still while the song is paused, so a paused player costs nothing.
+import { useUserVolume } from '../player/userVolume';
+import { VolumeCorner } from '../desktop/VolumeCorner';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, StatusBar, StyleSheet, View, type TextStyle, type ViewStyle } from 'react-native';
+import { PixelRatio, Image, Pressable, StatusBar, StyleSheet, View, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeInUp, FadeOut, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -32,8 +36,9 @@ import { playClock, usePlayerPick, useProgress } from '../player/PlayerProvider'
 import { blocksPicture } from '../theme/effects/blocks';
 import { PIXEL_FONT, useFontsReady } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
-import { CART, DANCE, DISCO, STRIP } from './blockPlayersData';
+import { BALLOON, BOAT, CART, DANCE, DISCO, STRIP } from './blockPlayersData';
 import { CartScene, DancersBox, DiscoScene } from './BlockScenes';
+import { LakeScene, SkyScene } from './BlockTrips';
 
 const A = {
   disc: require('../../assets/players/disc.webp'),
@@ -59,8 +64,11 @@ const ICON = {
   play: require('../../assets/players/i-play.webp'),
   pause: require('../../assets/players/i-pause.webp'),
   next: require('../../assets/players/i-next.webp'),
+  volume: require('../../assets/players/i-volume.webp'),
+  mute: require('../../assets/players/i-mute.webp'),
 };
 const INK = '#FFF6E2';
+const MAX_FONT = 1.15; // the boxes have a fixed place: letters may follow the phone's font size only this far
 const fmt = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 // ---- shared parts
@@ -68,7 +76,7 @@ const fmt = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.flo
 function Px({ size, color = INK, shadow = '#1C1420', style, ...rest }: React.ComponentProps<typeof Text> & { size: number; color?: string; shadow?: string }) {
   const ready = useFontsReady();
   const own: TextStyle = ready ? { fontFamily: PIXEL_FONT, fontSize: size, lineHeight: Math.round(size * 1.06) } : { fontSize: size * 0.76, lineHeight: Math.round(size * 1.06), fontWeight: '800' };
-  return <Text {...rest} style={[own, { color, textShadowColor: shadow, textShadowOffset: { width: size / 13, height: size / 13 }, textShadowRadius: 0.1 }, style]} />;
+  return <Text maxFontSizeMultiplier={MAX_FONT} {...rest} style={[own, { color, textShadowColor: shadow, textShadowOffset: { width: size / 13, height: size / 13 }, textShadowRadius: 0.1 }, style]} />;
 }
 
 // a block with a drawing on it: sinks when pressed, the drawing hops
@@ -249,7 +257,7 @@ const TimeBar = React.memo(function TimeBar({ width, duration, onSeek, fill, dar
   return (
     <View style={{ width }}>
       <GestureDetector gesture={pan}>
-        <View collapsable={false} style={{ height: 26, justifyContent: 'center' }}>
+        <View collapsable={false} accessibilityRole="adjustable" style={{ height: 26, justifyContent: 'center' }}>
           <View style={{ height: 16, borderWidth: 3, borderColor: '#150E18', backgroundColor: dark, overflow: 'hidden' }}>
             <Animated.View style={[{ width: inner, height: 10, backgroundColor: fill }, bar]}>
               <View style={{ height: 3, backgroundColor: 'rgba(255,255,255,0.45)' }} />
@@ -271,11 +279,15 @@ const TimeBar = React.memo(function TimeBar({ width, duration, onSeek, fill, dar
   );
 });
 
-function Head({ k, onClose }: { k: Common; onClose: () => void }) {
+function Head({ k, onClose, volume = true }: { k: Common; onClose: () => void; volume?: boolean }) {
+  const { closeCfg } = usePlayerTransition(); // null: the player is a column of its own on a computer, nothing to close
   return (
     <CloseZone>
       <View collapsable={false} style={[styles.head, { top: k.insets.top + 6 }]}>
-        <Key icon={ICON.close} size={42} label={k.t('common.close')} onPress={onClose} />
+        <View style={{ flexDirection: 'row', gap: 8, zIndex: 20 }}>
+          {closeCfg ? <Key icon={ICON.close} size={42} label={k.t('common.close')} onPress={onClose} /> : null}
+          {volume ? <VolumeCorner size={42} button={(muted, press) => <Key icon={muted ? ICON.mute : ICON.volume} size={42} label={k.t('desk.volume')} onPress={press} />} /> : null}
+        </View>
         <Key icon={ICON.more} size={42} label={k.t('halo.more')} onPress={k.menu} />
       </View>
     </CloseZone>
@@ -361,7 +373,11 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
   const headY = insets.top + 6;
   const roomTop = headY + 14;
   const cartTop = top + (STRIP.cart - CART.h / 2) * u;
-  const S = Math.round(Math.min(W * 0.46, cartTop - roomTop - 78 - 56));
+  // from the top: ropes, cover, name, a place for two sung lines, their heads. The cover gives way when it gets tight
+  const fs = Math.min(MAX_FONT, PixelRatio.getFontScale());
+  const heads = cartTop + cs * 0.1;
+  const S = Math.round(Math.min(W * 0.46, heads - roomTop - (45 + 49 * fs) - (22 + 47 * fs)));
+  const [signEnd, setSignEnd] = useState(roomTop + S + 45 + 49 * fs);
   const under = railY + 34 * (H / 858);
   const low = H - Math.max(insets.bottom, 12) - 6;
   const s = Math.min(56, (low - under - 64) / 2.7);
@@ -381,7 +397,7 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
       <Pressable onPress={jump} style={{ position: 'absolute', left: cartX, top: cartTop, width: cs, height: cs }} />
 
       {/* the cover and the name hang on two ropes */}
-      <Animated.View pointerEvents="none" renderToHardwareTextureAndroid style={[{ position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center', transformOrigin: 'top' }, swing]}>
+      <Animated.View onLayout={(e) => setSignEnd(e.nativeEvent.layout.height)} pointerEvents="none" renderToHardwareTextureAndroid style={[{ position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center', transformOrigin: 'top' }, swing]}>
         <View style={{ height: roomTop, width: S * 0.6, borderLeftWidth: 4, borderRightWidth: 4, borderColor: '#6B4526' }} />
         <View style={[{ padding: 5, backgroundColor: '#8A5A34' }, bevel(false, '#C08A54', '#3A200F')]}>
           <CoverBox k={k} size={S} style={{ borderWidth: 3, borderColor: '#2A1A0E' }} />
@@ -395,9 +411,9 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
           </View>
         </View>
       </Animated.View>
-      {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 20, right: 20, bottom: H - cartTop + 4 }} />}
+      {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 20, right: 20, top: signEnd, height: Math.max(0, heads - signEnd), justifyContent: 'center' }} />}
 
-      <ShareFeed v={share} duration={k.idle ? 0 : k.duration} />
+      <ShareFeed v={share} k={k} />
       <Head k={k} onClose={onClose} />
       <View style={{ position: 'absolute', left: 22, right: 22, top: under, height: low - under, justifyContent: 'space-between' }}>
         <TimeBar key={k.track.id} width={W - 44} duration={k.idle ? 0 : k.duration} onSeek={k.seekTo} fill="#FFC94A" dark="#3A2C22" />
@@ -411,19 +427,178 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
 }
 // how far the song is, 0..1; a jump (seek, another song) is walked through quickly. A piece of its own that draws nothing:
 // the time comes twice a second, and the player around it must not be redrawn with it
-const ShareFeed = React.memo(function ShareFeed({ v, duration }: { v: SharedValue<number>; duration: number }) {
-  const last = useRef(0);
+const ShareFeed = React.memo(function ShareFeed({ v, k }: { v: SharedValue<number>; k: Common }) {
+  const { clock, live } = k;
+  const duration = k.idle ? 0 : k.duration;
   const at = useProgress();
-  const s = duration > 0 ? Math.min(1, Math.max(0, at / duration)) : 0.3;
+  const last = useRef(-1);
+  const goal = useSharedValue(0); // where the song is, running on by itself between two reports
+  const step = useSharedValue(0); // the share of the song that goes by in a millisecond
+  const glide = useSharedValue(false); // on the way to another place in the song
   useEffect(() => {
-    const far = Math.abs(s - last.current) > 0.015;
-    // the sky changes slowly: a step of half a percent is not seen, and between the steps nothing has to be done
-    if (!far && Math.abs(s - last.current) < 0.005) return;
-    v.value = far ? withTiming(s, { duration: 700 }) : s;
+    const near = playClock.at > 0 && Math.abs(playClock.t - at) < 1;
+    const now = near && playClock.playing ? playClock.t + ((Date.now() - playClock.at) / 1000) * getLiveRate() : at;
+    const s = duration > 0 ? Math.min(1, Math.max(0, now / duration)) : 0.3;
+    const far = last.current < 0 || Math.abs(s - last.current) > 0.015;
+    step.value = duration > 0 ? getLiveRate() / (duration * 1000) : 0;
+    goal.value = s;
+    if (far) {
+      glide.value = true;
+      v.value = withTiming(s, { duration: 700 }, (done) => {
+        if (done) glide.value = false;
+      });
+    } else if (!live && Math.abs(s - last.current) < 0.005) return; // nothing moves: half a percent at a time will do
+    else if (!live) v.value = s;
     last.current = s;
-  }, [s, v]);
+  }, [at, duration, live, v, goal, step, glide]);
+  // A little on every frame. It used to go half a percent at a time; the balloon's valley and clouds are so tall that
+  // this was a jump of ten or twenty points about once a second (27/12)
+  useAnimatedReaction(
+    () => clock.value,
+    (now, was) => {
+      const dt = was == null ? 0 : now - was;
+      if (dt <= 0 || dt > 200) return;
+      goal.value = Math.min(1, goal.value + dt * step.value);
+      if (glide.value) return;
+      v.value = Math.min(1, v.value + dt * step.value + (goal.value - v.value) * Math.min(1, dt * 0.0008));
+    }
+  );
   return null;
 });
+
+// a wooden sign with the song's name
+function Sign({ k, style, onEnd }: { k: Common; style?: ViewStyle; onEnd?: (h: number) => void }) {
+  return (
+    <View onLayout={onEnd && ((e) => onEnd(e.nativeEvent.layout.height))} pointerEvents="none" style={[{ position: 'absolute', left: 18, right: 18, alignItems: 'center' }, style]}>
+      <View style={[{ maxWidth: '100%', minWidth: 170, overflow: 'hidden', backgroundColor: '#7A4E2C' }, bevel(false, '#C08A54', '#3A200F')]}>
+        <Image source={A.planks} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: 0.8 }]} />
+        <View style={{ paddingHorizontal: 14, paddingVertical: 4, alignItems: 'center' }}>
+          <Px size={27} numberOfLines={1}>{k.title}</Px>
+          <Px size={19} color="#FFDFA6" numberOfLines={1}>{k.artist}</Px>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// ================================================================ the boat
+export function BoatNowPlaying({ onClose }: { onClose: () => void }) {
+  const k = useBlockPlayer();
+  const { W, H, insets, clock } = k;
+  const share = useSharedValue(k.duration > 0 && !k.idle ? 0 : 0.3);
+  const u = Math.max(W / 1170, H / 2574);
+  const m = H / 858;
+  const wy = Math.round(H * 0.57); // the water at the boat
+  const hz = wy - Math.round(32 * m);
+  const fy = wy + Math.round(30 * m);
+  const bz = u * 1.32;
+  const inset = insets.top;
+
+  // from the top: the kite, the name, a place for two sung lines, their heads. The kite gives way when it gets tight
+  const fs = Math.min(MAX_FONT, PixelRatio.getFontScale());
+  const heads = wy - (BOAT.water - BOAT.head) * bz;
+  const top = inset + 22;
+  const S = Math.round(Math.min(W * 0.42, heads - top - 40 - (14 + 49 * fs) - (22 + 47 * fs)));
+  const nameTop = top + S + 34;
+  const [nameH, setNameH] = useState(14 + 49 * fs); // the sign's height: its place moves with the window
+  const nameEnd = nameTop + nameH;
+  const under = fy + 14 * m;
+  const low = H - Math.max(insets.bottom, 12) - 6;
+  const s = Math.min(56, (low - under - 64) / 2.7);
+  const scene = useMemo(() => ({ W, H, u, wy, hz, fy, bz, S, kiteY: top + 7 + S / 2, inset }), [W, H, u, wy, hz, fy, bz, S, top, inset]);
+
+  // a fish jumps when the boat is tapped and when a new song comes; the boat dips
+  const hop = useSharedValue(0);
+  const fishAt = useSharedValue(0);
+  const leap = () => {
+    hop.value = withSequence(withTiming(5, { duration: 130, easing: Easing.out(Easing.quad) }), withSpring(0, { mass: 1, damping: 4, stiffness: 60 }));
+    fishAt.value = 0;
+    fishAt.value = withTiming(1, { duration: 1050, easing: Easing.linear });
+  };
+  const leapRef = useRef(leap);
+  leapRef.current = leap;
+  useEffect(() => {
+    if (k.live) leapRef.current();
+  }, [k.track.id, k.live]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#1B2A48', overflow: 'hidden' }}>
+      {k.active ? <StatusBar barStyle="light-content" /> : null}
+      <LakeScene at={scene} clock={clock} share={share} hop={hop} fishAt={fishAt} love={k.love} cover={k.track.thumb} />
+      <CloseZone>
+        <View collapsable={false} style={StyleSheet.absoluteFill} />
+      </CloseZone>
+      <Pressable
+        onPress={() => {
+          hapticSnap();
+          leap();
+        }}
+        style={{ position: 'absolute', left: W / 2 - BOAT.w * bz * 0.47, top: heads, width: BOAT.w * bz, height: fy - heads }}
+      />
+      <Sign k={k} style={{ top: nameTop }} onEnd={setNameH} />
+      {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 20, right: 20, top: nameEnd, height: Math.max(0, heads - nameEnd), justifyContent: 'center' }} />}
+
+      <ShareFeed v={share} k={k} />
+      <Head k={k} onClose={onClose} />
+      <View style={{ position: 'absolute', left: 22, right: 22, top: under, height: low - under, justifyContent: 'space-between' }}>
+        <TimeBar key={k.track.id} width={W - 44} duration={k.idle ? 0 : k.duration} onSeek={k.seekTo} fill="#5FD6E8" dark="#14304A" />
+        <Buttons k={k} s={s} />
+        <Extras k={k} s={s * 0.86} />
+      </View>
+      <Book k={k} top={insets.top + 60} bottom={H - under + 8} />
+      <QueueSheet visible={k.queueOpen} onClose={() => k.setQueueOpen(false)} />
+    </View>
+  );
+}
+
+// ================================================================ the balloon
+export function BalloonNowPlaying({ onClose }: { onClose: () => void }) {
+  const k = useBlockPlayer();
+  const { W, H, insets, clock } = k;
+  const share = useSharedValue(k.duration > 0 && !k.idle ? 0 : 0.3);
+  const low = H - Math.max(insets.bottom, 12) - 6;
+  const s = Math.min(54, H * 0.062);
+  const ctl = 58 + s * 1.32 + s * 0.86 + 26;
+  const ctlTop = low - ctl;
+  const fs = Math.min(MAX_FONT, PixelRatio.getFontScale());
+  const envTop = insets.top + 12;
+  // the balloon with its basket takes what the name and two sung lines leave
+  const tall = BALLOON.envH * BALLOON.ropesY + BALLOON.h * BALLOON.perEnv * 0.985;
+  const e = Math.min((W * 0.74) / BALLOON.envW, (ctlTop - envTop - 6 - (14 + 49 * fs) - (22 + 47 * fs) - 12) / tall);
+  const nameTop = envTop + tall * e + 4;
+  const [nameH, setNameH] = useState(14 + 49 * fs); // the sign's height: its place moves with the window
+  const nameEnd = nameTop + nameH;
+  const inset = insets.top;
+  const scene = useMemo(() => ({ W, H, e, envTop, k: e * BALLOON.perEnv, S: Math.round(BALLOON.envW * e * 0.42), inset }), [W, H, e, envTop, inset]);
+  // the burner: the balloon glows and climbs a little, then settles
+  const hop = useSharedValue(0);
+  const burn = () => {
+    hapticSnap();
+    hop.value = withSequence(withTiming(18, { duration: 420, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 1100, easing: Easing.inOut(Easing.quad) }));
+  };
+  return (
+    <View style={{ flex: 1, backgroundColor: '#16264A', overflow: 'hidden' }}>
+      {k.active ? <StatusBar barStyle="light-content" /> : null}
+      <SkyScene at={scene} clock={clock} share={share} hop={hop} love={k.love} cover={k.track.thumb} />
+      <CloseZone>
+        <View collapsable={false} style={StyleSheet.absoluteFill} />
+      </CloseZone>
+      <Pressable onPress={burn} style={{ position: 'absolute', left: (W - BALLOON.envW * e) / 2, top: envTop + 40, width: BALLOON.envW * e, height: tall * e - 40 }} />
+      <Sign k={k} style={{ top: nameTop }} onEnd={setNameH} />
+      {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 20, right: 20, top: nameEnd, height: Math.max(0, ctlTop - nameEnd), justifyContent: 'center' }} />}
+
+      <ShareFeed v={share} k={k} />
+      <Head k={k} onClose={onClose} />
+      <View style={{ position: 'absolute', left: 22, right: 22, top: ctlTop, height: ctl, justifyContent: 'space-between' }}>
+        <TimeBar key={k.track.id} width={W - 44} duration={k.idle ? 0 : k.duration} onSeek={k.seekTo} fill="#FF9A4A" dark="#2A2444" />
+        <Buttons k={k} s={s} />
+        <Extras k={k} s={s * 0.86} />
+      </View>
+      <Book k={k} top={insets.top + 60} bottom={H - ctlTop + 6} />
+      <QueueSheet visible={k.queueOpen} onClose={() => k.setQueueOpen(false)} />
+    </View>
+  );
+}
 
 // ================================================================ the dance floor
 export function DiscoNowPlaying({ onClose }: { onClose: () => void }) {
@@ -447,6 +622,8 @@ export function DiscoNowPlaying({ onClose }: { onClose: () => void }) {
   const D = Math.round(Math.min(W * 0.56, H * 0.265));
   const discTop = insets.top + 34;
   const nameTop = discTop + D + 14;
+  const [nameH, setNameH] = useState(66);
+  const nameEnd = nameTop + nameH;
   const scene = useMemo(() => ({ W, H, z, ox, oy, D, discTop, feet, dw, dh }), [W, H, z, ox, oy, D, discTop, feet, dw, dh]);
 
   return (
@@ -459,13 +636,13 @@ export function DiscoNowPlaying({ onClose }: { onClose: () => void }) {
 
       {/* the record */}
       <Pressable onPress={k.togglePlay} accessibilityLabel={k.t(k.isPlaying ? 'halo.pause' : 'halo.play')} style={{ position: 'absolute', left: (W - D) / 2, top: discTop, width: D, height: D }} />
-      <View pointerEvents="none" style={{ position: 'absolute', left: 18, right: 18, top: nameTop, alignItems: 'center' }}>
+      <View onLayout={(e) => setNameH(e.nativeEvent.layout.height)} pointerEvents="none" style={{ position: 'absolute', left: 18, right: 18, top: nameTop, alignItems: 'center' }}>
         <View style={styles.neon}>
           <Px size={29} numberOfLines={1} shadow="#7A1E5A">{k.title}</Px>
           <Px size={20} color="#8FE6FF" shadow="#143A5A" numberOfLines={1}>{k.artist}</Px>
         </View>
       </View>
-      {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 22, right: 22, top: nameTop + 72 }} />}
+      {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 22, right: 22, top: nameEnd + 11 }} />}
 
       <Head k={k} onClose={onClose} />
       <View style={{ position: 'absolute', left: 22, right: 22, top: ctlTop, height: ctl, justifyContent: 'space-between' }}>
@@ -484,7 +661,7 @@ const SLOT = { backgroundColor: '#8E8272', borderWidth: 3, borderTopColor: '#4A4
 
 // ten hearts; slide along them
 const Hearts = React.memo(function Hearts({ size, label }: { size: number; label: string }) {
-  const [vol, setVol] = useState(() => (musicSupported ? audio().getUserVolume() : 0.6));
+  const [vol, setVol] = useUserVolume(0.6);
   const last = useRef(-1);
   const to = (x: number) => {
     const n = Math.min(20, Math.max(0, Math.round((x / (size * 10)) * 20)));
@@ -509,7 +686,7 @@ const Hearts = React.memo(function Hearts({ size, label }: { size: number; label
   const halves = Math.round(vol * 20);
   return (
     <GestureDetector gesture={pan}>
-      <View collapsable={false} accessible accessibilityLabel={`${label} ${Math.round(vol * 100)}%`} style={{ flexDirection: 'row', width: size * 10, height: size }}>
+      <View collapsable={false} accessible accessibilityRole="adjustable" accessibilityLabel={`${label} ${Math.round(vol * 100)}%`} style={{ flexDirection: 'row', width: size * 10, height: size }}>
         {Array.from({ length: 10 }, (_, i) => (
           <View key={i} style={{ width: size, height: size }}>
             <Image source={ICON.heart0} fadeDuration={0} style={{ width: size, height: size }} />
@@ -587,7 +764,7 @@ export function ChestNowPlaying({ onClose }: { onClose: () => void }) {
       <CloseZone>
         <View collapsable={false} style={StyleSheet.absoluteFill} />
       </CloseZone>
-      <Head k={k} onClose={onClose} />
+      <Head k={k} onClose={onClose} volume={false} />
 
       <View style={{ position: 'absolute', left: 10, width: PW, top: headY, height: panelH, justifyContent: 'center' }}>
         <View style={[{ backgroundColor: '#CFC2AC', padding: 10, alignItems: 'center' }, bevel(false, '#FFF6E2', '#6A5C48')]}>
@@ -622,7 +799,7 @@ export function ChestNowPlaying({ onClose }: { onClose: () => void }) {
           <Items size={cell} cols={COLS} rows={rows} empty={t('chest.empty')} />
         </View>
       </View>
-      {k.book ? null : <Sung k={k} size={20} style={{ position: 'absolute', left: 66, right: 66, top: insets.top + 4 }} />}
+      {k.book ? null : <Sung k={k} size={20} style={{ position: 'absolute', left: 66, right: 66, top: insets.top }} />}
 
       <View style={{ position: 'absolute', left: 20, top: heartTop }}><Hearts size={heart} label={t('chest.volume')} /></View>
       <View style={{ position: 'absolute', left: 20, top: xpTop }}>

@@ -188,7 +188,7 @@ export function Slider({
   return (
     <GestureDetector gesture={gesture}>
       {vertical ? (
-        <View collapsable={false} style={{ width: 32, flex: 1, alignItems: 'center' }}>
+        <View collapsable={false} accessibilityRole="adjustable" style={{ width: 32, flex: 1, alignItems: 'center' }}>
           <Animated.View
             pointerEvents="none"
             onLayout={(e) => (len.value = Math.max(1, e.nativeEvent.layout.height))}
@@ -200,6 +200,7 @@ export function Slider({
       ) : dotted ? (
         <View
           collapsable={false}
+          accessibilityRole="adjustable"
           style={{ height: 32, justifyContent: 'center' }}
           onLayout={(e) => {
             const x = Math.max(1, e.nativeEvent.layout.width);
@@ -216,6 +217,7 @@ export function Slider({
       ) : wavy ? (
         <View
           collapsable={false}
+          accessibilityRole="adjustable"
           style={{ height: 32, justifyContent: 'center', overflow: 'hidden' }}
           onLayout={(e) => {
             const x = Math.max(1, e.nativeEvent.layout.width);
@@ -241,7 +243,7 @@ export function Slider({
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 6, width: 4, height: 20, borderRadius: 2, backgroundColor: fill }, headStyle]} />
         </View>
       ) : (
-        <View collapsable={false} style={{ height: 32, justifyContent: 'center' }}>
+        <View collapsable={false} accessibilityRole="adjustable" style={{ height: 32, justifyContent: 'center' }}>
           <Animated.View
             pointerEvents="none"
             onLayout={(e) => (len.value = Math.max(1, e.nativeEvent.layout.width))}

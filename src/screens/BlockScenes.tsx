@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { BlendColor, Canvas, Circle, Fill, Group, Image as SkiaImage, ImageShader, Rect, RoundedRect, Shader, Skia } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { thumbCandidates } from '../components/Cover';
-import { SpriteRect, useGpuImage, type GpuImage } from '../components/MotionSprite';
+import { FINE, SpriteRect, useGpuImage, type GpuImage } from '../components/MotionSprite';
 import { CART, DANCE, DISCO, STRIP } from './blockPlayersData';
 
 const CLOUD = require('../../assets/art/cloud.webp');
@@ -16,10 +16,10 @@ const NOTE = require('../../assets/art/note.webp');
 const DISC = require('../../assets/players/disc.webp');
 
 // a picture as a shader's child, in its own pixels
-const Tex = ({ g, repeat }: { g: GpuImage; repeat?: boolean }) => <ImageShader image={g.tex} fit="none" tx={repeat ? 'repeat' : 'clamp'} ty="clamp" rect={{ x: 0, y: 0, width: g.size!.w, height: g.size!.h }} />;
+export const Tex = ({ g, repeat }: { g: GpuImage; repeat?: boolean }) => <ImageShader image={g.tex} fit="none" sampling={FINE} tx={repeat ? 'repeat' : 'clamp'} ty="clamp" rect={{ x: 0, y: 0, width: g.size!.w, height: g.size!.h }} />;
 
 // ---- the mine cart
-const ramp = (x: number, a: number, b: number) => {
+export const ramp = (x: number, a: number, b: number) => {
   'worklet';
   const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return u * u * (3 - 2 * u);
@@ -263,7 +263,7 @@ function Note({ g, clock, off, x, y, size, color, dim }: { g: GpuImage; clock: S
 }
 
 // the cover in the middle of the record: tries the next address when one fails
-function useCover(url: string | undefined, px: number) {
+export function useCover(url: string | undefined, px: number) {
   const [miss, setMiss] = useState({ url: '', n: 0 });
   const n = miss.url === url ? miss.n : 0;
   const list = url ? thumbCandidates(url, px) : [];

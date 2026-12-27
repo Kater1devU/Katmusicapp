@@ -1,0 +1,40 @@
+{
+  "name": "kat-desktop",
+  "productName": "Kat",
+  "version": "0.3.0",
+  "description": "Kat for Windows",
+  "author": "Kat",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.kat.music.desktop",
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*",
+      "icon.png"
+    ],
+    "directories": {
+      "output": "out"
+    },
+    "electronLanguages": [
+      "vi",
+      "en-US"
+    ],
+    "compression": "normal",
+    "win": {
+      "icon": "icon.png",
+      "target": [
+        "dir"
+      ]
+    }
+  }
+}

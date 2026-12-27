@@ -2,8 +2,9 @@
 // recessed tray on the left; two raised tiles on the right — what is trending (the top songs of the week, tap to play)
 // and the artists the user plays most (tap to search them). Everything fits above the keyboard. Each style draws the
 // surfaces its own way through FrostFill (recessed tray, raised tiles).
+import { usePaneSize } from '../ScreenSize';
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Image } from '../kit/Img';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../T';
@@ -38,7 +39,7 @@ export function SearchFocus({ history, onPick, onRemove, onClear }: { history: s
   }, [theme.home.trendingRegion]);
   const artists = useMemo(() => getTopArtists(30, 4), []);
   // sideways the keyboard leaves about 190 pt: three recent searches beside the trending tile, no artists tile
-  const win = useWindowDimensions();
+  const win = usePaneSize();
   const side = win.width > win.height;
   const shown = history.slice(0, side ? 3 : 5);
 

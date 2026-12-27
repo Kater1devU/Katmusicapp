@@ -1,10 +1,10 @@
-import { Platform } from 'react-native';
+import { plainWeb } from '../desktop/bridge';
 import type { Track } from '../data/mock';
 import type { Song } from './ytmusic';
 
 // youtubei.js và expo-audio chỉ nạp khi thật sự dùng, và không bao giờ nạp trên web
 // (trên web thư viện youtubei.js làm app sập vì lỗi import vòng).
-export const musicSupported = Platform.OS !== 'web';
+export const musicSupported = !plainWeb;
 export const ytmusic = () => require('./ytmusic') as typeof import('./ytmusic');
 export const audio = () => require('./audioPlayer') as typeof import('./audioPlayer');
 

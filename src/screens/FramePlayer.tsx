@@ -13,6 +13,7 @@
 //    others only glow from the sides, each as strongly as it is present in the picture (equal shares turned blue covers brown)
 //  - buttons are see-through white. That looks the same as frosted glass here, because the background is already smooth, and
 //    costs nothing to draw. Only play has a solid colour, the cover's accent, the same as the time line
+import { useUserVolume } from '../player/userVolume';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -30,7 +31,7 @@ import { PlayPauseGlyph, SkipGlyph } from '../components/PlayerIcons';
 import { QueueSheet } from '../components/QueueSheet';
 import { useSoundSheet } from '../components/SoundSheet';
 import { useScreenSize } from '../components/ScreenSize';
-import { CloseZone, usePlayerActive } from '../components/PlayerTransition';
+import { CloseZone, usePlayerActive, Closable } from '../components/PlayerTransition';
 import { hapticTick } from '../components/haptics';
 import { useFxMode, useFxSpeed, useReverb } from '../player/fxEngine';
 import { usePlayerPick, useProgress } from '../player/PlayerProvider';
@@ -139,8 +140,11 @@ const Times = React.memo(function Times({ duration }: { duration: number }) {
 // or high never makes the sound jump
 // width = what is seen, touch = what the finger gets
 function VolumeBar({ width, height, touch }: { width: number; height: number; touch: number }) {
-  const [vol, setVol] = useState(() => (musicSupported ? audio().getUserVolume() : 0.64));
+  const [vol, setVol] = useUserVolume(0.64);
   const v = useSharedValue(vol);
+  useEffect(() => {
+    if (Math.abs(v.value - vol) > 0.02) v.value = vol; // changed somewhere else
+  }, [vol, v]);
   const from = useSharedValue(vol);
   const apply = useCallback((x: number) => {
     setVol(x);
@@ -385,9 +389,11 @@ export function FrameNowPlaying({
 
   const arrow = (
     <Animated.View pointerEvents={full ? 'none' : 'auto'} style={early}>
-      <Tap kind="button" radius={22} onPress={onClose} accessibilityLabel={t('common.close')} style={styles.corner}>
-        <Ionicons name="chevron-down" size={26} color="#FFFFFF" />
-      </Tap>
+      <Closable keep={{ width: 44, height: 44 }}>
+        <Tap kind="button" radius={22} onPress={onClose} accessibilityLabel={t('common.close')} style={styles.corner}>
+          <Ionicons name="chevron-down" size={26} color="#FFFFFF" />
+        </Tap>
+      </Closable>
     </Animated.View>
   );
 

@@ -1,5 +1,5 @@
 import { alexReact } from './alexEyes';
-import { Platform } from 'react-native';
+import { plainWeb } from '../desktop/bridge';
 import { useEffect, useState } from 'react';
 import type { Track } from './mock';
 import { historyPaused } from './historyPause';
@@ -40,7 +40,7 @@ export interface RecentItem extends PlayContext {
   track?: Track; // với kind 'search': chính bài đó
 }
 
-const enabled = Platform.OS !== 'web';
+const enabled = !plainWeb;
 type DB = import('expo-sqlite').SQLiteDatabase;
 let db: DB | null = null;
 
@@ -72,6 +72,10 @@ function open(): DB | null {
       PRIMARY KEY (playlist_id, position)
     );
     CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS sync_items (
+      kind TEXT NOT NULL, id TEXT NOT NULL, mark TEXT NOT NULL, changed_at INTEGER NOT NULL,
+      gone INTEGER NOT NULL DEFAULT 0, dirty INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (kind, id)
+    );
     CREATE TABLE IF NOT EXISTS downloads (track_id TEXT PRIMARY KEY, file TEXT NOT NULL, downloaded_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS saved (
       kind TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT NOT NULL DEFAULT '',
@@ -87,6 +91,10 @@ function open(): DB | null {
   // Số giây đã thật sự nghe của mỗi lượt (cho trang Thống kê). Bản cũ chưa có cột này → null (tính gần đúng theo độ dài bài)
   try {
     db.execSync('ALTER TABLE play_history ADD COLUMN secs REAL');
+  } catch {}
+  // what of a play has gone to the other devices (data/sync/local.ts)
+  try {
+    db.execSync('ALTER TABLE play_history ADD COLUMN sent REAL');
   } catch {}
   // 04/12: playlists are public by default (Tyson's call). Once per phone, the playlists made before that become public
   // too; the Library shows a one-time note saying so and how to make one private again (playlist › ⋯ › Make private).
@@ -169,6 +177,11 @@ const safe = <T>(fallback: T, fn: (d: DB) => T): T => {
     return fallback;
   }
 };
+
+// for data/sync, which reads and writes the tables itself
+export const dbSafe = safe;
+export const dbChanged = changed;
+export const saveTrackRow = saveTrack;
 
 // ---------------- Lịch sử nghe ----------------
 export function recordPlay(t: Track, ctx: PlayContext) {

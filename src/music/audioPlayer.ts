@@ -1,3 +1,4 @@
+import { viaShell } from '../desktop/bridge';
 import { createAudioPlayer, createAudioPlaylist, requestNotificationPermissionsAsync, setAudioModeAsync, AudioMetadata, AudioPlayer, AudioPlaylist } from 'expo-audio';
 import { AppState, Platform } from 'react-native';
 
@@ -169,11 +170,11 @@ export function startTrack(key: string, uri: string, prev?: { key: string; uri: 
     keys = [];
     uris = [];
     if (prev) {
-      p.add({ uri: prev.uri });
+      p.add({ uri: viaShell(prev.uri) });
       keys.push(prev.key);
       uris.push(prev.uri);
     }
-    p.add({ uri });
+    p.add({ uri: viaShell(uri) });
     keys.push(key);
     uris.push(uri);
     if (prev) p.skipTo(1);
@@ -198,7 +199,7 @@ export function setNext(next: { key: string; uri: string } | { key: string; uri:
   keys = keys.slice(0, cur + 1 + same);
   uris = uris.slice(0, cur + 1 + same);
   for (const n of want.slice(same)) {
-    p.add({ uri: n.uri });
+    p.add({ uri: viaShell(n.uri) });
     keys.push(n.key);
     uris.push(n.uri);
   }
@@ -355,7 +356,7 @@ export function crossfadeTick(time: number, duration: number, playing: boolean, 
       xFor = key;
       xState = 'prep';
       try {
-        tail = createAudioPlayer({ uri: uris[cur] }, { updateInterval: 1000 });
+        tail = createAudioPlayer({ uri: viaShell(uris[cur]) }, { updateInterval: 1000 });
         tail.volume = 0;
       } catch {
         endCrossfade();

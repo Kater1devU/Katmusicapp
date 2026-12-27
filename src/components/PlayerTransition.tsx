@@ -86,6 +86,11 @@ export const usePlayerTransition = () => useContext(TransitionContext);
 // Only whether the player is awake. A player that does not stop anything while it grows or shrinks uses this one: it is
 // not redrawn when the movement starts and ends
 const ActiveContext = createContext(true);
+// a close button: not where the player cannot be closed (its own column on a computer); `keep` leaves its room free
+export function Closable({ children, keep }: { children: React.ReactNode; keep?: { width: number; height: number } }) {
+  const { closeCfg } = useContext(TransitionContext);
+  return closeCfg ? <>{children}</> : keep ? <View style={keep} /> : null;
+}
 export const usePlayerActive = () => useContext(ActiveContext);
 // The cards of the look picker: a player that is only looked at. It is told the player is moving, which is when every look
 // rests what it has running (fire, waves, the turning record)
@@ -125,7 +130,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     fireSV.value = fire ? 1 : 0;
   }, [fire, fireSV]);
   // players that draw on a GPU canvas: such a canvas can show through opacity 0, so it is taken out while closed
-  const gpu = theme.player.look === 'cart' || theme.player.look === 'disco' || theme.player.look === 'chest';
+  const gpu = theme.player.look === 'cart' || theme.player.look === 'disco' || theme.player.look === 'chest' || theme.player.look === 'boat' || theme.player.look === 'balloon';
   const gpuSV = useSharedValue(gpu ? 1 : 0);
   useEffect(() => {
     gpuSV.value = gpu ? 1 : 0;
