@@ -117,6 +117,7 @@ export function SignForm({ place, fresh, onFresh }: { place: Place; fresh: boole
             <Ionicons name="logo-google" size={18} color="#1F1F1F" />
             <Text style={{ color: '#1F1F1F', fontWeight: '700', fontSize: 15 }}>{t(stage === 'google' ? 'sync.googleWait' : 'sync.google')}</Text>
           </Tap>
+          <Text style={{ color: textSecondary, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>{t('sync.googleHost', { host: place.url.replace('https://', '') })}</Text>
           {stage === 'google' && desktop ? (
             <Tap kind="button" radius={12} onPress={stopGoogle} style={{ alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 14 }}>
               <Text style={{ color: text, fontSize: 13, fontWeight: '700' }}>{t('common.cancel')}</Text>

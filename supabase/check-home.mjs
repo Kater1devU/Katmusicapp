@@ -21,5 +21,6 @@ try {
 } catch {}
 if (secret) stop('home.ts dang chua khoa BI MAT. Xoa khoa do trong Supabase, tao khoa moi va chi dien khoa publishable');
 if (!/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(url) && !/^[a-z0-9]{20}$/.test(url)) stop('Chua dien url trong src/data/sync/home.ts');
+if (/^https:\/\/(www\.)?supabase\.com/i.test(url) && !/\/dashboard\/project\/[a-z0-9]{20}/.test(url)) stop('url trong home.ts la trang supabase.com, can dia chi dang https://xxxx.supabase.co');
 if (!/^sb_publishable_[\w-]{10,}$/.test(key) && !/^eyJ/.test(key)) stop('Chua dien key trong src/data/sync/home.ts');
 console.log('home.ts da dien dung');

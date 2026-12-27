@@ -1,5 +1,9 @@
 name: apk
-on: [push, workflow_dispatch]
+on:
+  push:
+    # words and pictures of the README need no new app
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest

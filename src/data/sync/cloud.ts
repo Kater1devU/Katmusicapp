@@ -38,13 +38,15 @@ export function readCode(text: string): Place | null {
 }
 export function cleanUrl(s: string) {
   const v = s.trim().replace(/\/+$/, '');
+  const page = /supabase\.com\/dashboard\/project\/([a-z0-9]{20})/.exec(v); // the address bar of the dashboard, not of the project
+  if (page) return `https://${page[1]}.supabase.co`;
   const m = /^(https:\/\/[a-z0-9.-]+)/i.exec(v);
   if (m) return m[1].toLowerCase();
   return /^[a-z0-9]{20}$/.test(v) ? `https://${v}.supabase.co` : v; // the project's id alone
 }
 export function checkPlace(url: string, key: string): 'ok' | 'url' | 'key' | 'secret' {
   const k = key.trim();
-  if (!/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(cleanUrl(url))) return 'url';
+  if (!/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(cleanUrl(url)) || /^https:\/\/(www\.)?supabase\.com$/.test(cleanUrl(url))) return 'url';
   if (/^sb_secret_/.test(k)) return 'secret';
   if (/^eyJ/.test(k)) {
     try {
