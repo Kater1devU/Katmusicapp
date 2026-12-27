@@ -5,6 +5,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      # first, so that a wrong key shows in seconds and not after the whole build
+      - name: Signing key
+        env:
+          KAT_KEY: ${{ secrets.KAT_KEY }}
+          KAT_KEY_PASS: ${{ secrets.KAT_KEY_PASS }}
+        run: |
+          if [ -z "$KAT_KEY" ] || [ -z "$KAT_KEY_PASS" ]; then
+            echo "::error::Chua co khoa ky. Them KAT_KEY va KAT_KEY_PASS trong Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+          umask 077
+          if ! printf '%s' "$KAT_KEY" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/kat.jks"; then
+            echo "::error::KAT_KEY khong dung. Chep lai ca doan base64"
+            exit 1
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/kat.jks" -storepass:env KAT_KEY_PASS -alias kat > /dev/null; then
+            echo "::error::KAT_KEY_PASS sai, hoac file khoa khong co ten kat"
+            exit 1
+          fi
+          echo "Khoa mo duoc"
       - name: Free disk and add swap
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -32,6 +52,21 @@ jobs:
           -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
           -Pkotlin.compiler.execution.strategy=in-process
         working-directory: android
+        env:
+          KAT_KS: ${{ runner.temp }}/kat.jks
+          KAT_KEY_PASS: ${{ secrets.KAT_KEY_PASS }}
+      # the sample key of React Native must not be on it
+      - name: Check the signature
+        run: |
+          rm -f "$RUNNER_TEMP/kat.jks"
+          TOOL=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${TOOL}apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/cert.txt"
+          cat "$RUNNER_TEMP/cert.txt"
+          grep -q "SHA-1 digest" "$RUNNER_TEMP/cert.txt"
+          if grep -qi 5e8f16062ea3cd2c4a0d547876baa6f38cabf625 "$RUNNER_TEMP/cert.txt"; then
+            echo "::error::APK van ky bang khoa mau"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v5
         with:
           name: Kat-apk
