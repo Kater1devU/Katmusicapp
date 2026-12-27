@@ -1,17 +1,18 @@
-// One library on the phone and the computer: where it is kept (a Supabase project of one's own), signing up or in, how it goes.
+// Settings → Account: who is signed in, how the shared library is doing, signing out. Nothing here has to be pressed for the
+// library to stay the same everywhere (data/sync does that by itself).
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useActionSheet } from '../components/ActionSheet';
 import { useContentInsets } from '../components/FloatingDock';
 import { FrostFill } from '../components/kit/FrostFill';
+import { SignForm } from '../components/SignForm';
 import { Tap } from '../components/Tap';
-import { Text } from '../components/T';
-import { cacheGet } from '../data/db';
-import { connect, disconnect, syncNow, useSync } from '../data/sync';
-import { checkPlace, cleanUrl, CloudError, getHome, getPlace, isHome, linkCode, readCode, type Place, type Trouble } from '../data/sync/cloud';
+import { Text, TextInput } from '../components/T';
+import { disconnect, flush, syncNow, useSync } from '../data/sync';
+import { checkPlace, cleanUrl, getPlace, isHome, linkCode, readCode, type Place } from '../data/sync/cloud';
 import { useT, type StringKey } from '../i18n';
 import { useNav } from '../nav/Nav';
 import { useAnimatedBack } from '../nav/SwipeBack';
@@ -89,6 +90,7 @@ function Connected() {
   const sheet = useActionSheet();
   const { text, textSecondary, accent } = theme.colors;
   const [copied, setCopied] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [, tick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => tick((n) => n + 1), 30000);
@@ -116,6 +118,13 @@ function Connected() {
       })
       .catch(() => {});
   };
+  const leave = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    const n = await flush().catch(() => 0);
+    setLeaving(false);
+    sheet.openConfirm({ title: t('sync.out'), sub: n ? t('sync.outLeft', { n }) : t('sync.outSub'), ok: t('sync.out'), danger: true, onOk: disconnect });
+  };
   return (
     <Animated.View entering={FadeIn.duration(200)}>
       <View style={styles.card}>
@@ -125,7 +134,7 @@ function Connected() {
           <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: s.trouble ? '#FFB020' : accent }} />
           <Text style={{ color: textSecondary, fontSize: 13, flex: 1 }}>{how}</Text>
         </View>
-        <Button label={t('sync.run')} icon="sync" off={s.busy} onPress={() => void syncNow()} />
+        {s.trouble && !s.busy ? <Button plain label={t('sync.run')} icon="refresh" onPress={() => void syncNow()} /> : null}
       </View>
       <View style={styles.card}>
         <FrostFill radius={24} />
@@ -134,33 +143,27 @@ function Connected() {
         {!isHome(getPlace()) && <Button plain label={t(copied ? 'sync.copied' : 'sync.copy')} icon={copied ? 'checkmark' : 'copy-outline'} onPress={copy} />}
       </View>
       <Text style={{ color: textSecondary, fontSize: 12, lineHeight: 18, textAlign: 'center', paddingHorizontal: 12, marginBottom: 8 }}>{t('sync.own')}</Text>
-      <Tap kind="button" radius={23} onPress={() => sheet.openConfirm({ title: t('sync.out'), sub: t('sync.outSub'), ok: t('sync.out'), danger: true, onOk: disconnect })} style={styles.btn}>
-        <Text style={{ color: textSecondary, fontWeight: '700', fontSize: 14 }}>{t('sync.out')}</Text>
+      <Tap kind="button" radius={23} disabled={leaving} onPress={() => void leave()} style={styles.btn}>
+        <FrostFill radius={23} />
+        <Text style={{ color: text, fontWeight: '700', fontSize: 14 }}>{t(leaving ? 'sync.wait' : 'sync.out')}</Text>
       </Tap>
     </Animated.View>
   );
 }
 
+// a build without a place of its own (src/data/sync/home.ts is empty): first where the library is to be kept
 function Join() {
   const { theme } = useTheme();
   const t = useT();
-  const { text, textSecondary, surface, accent, onAccent } = theme.colors;
-  const expired = useSync().trouble === 'expired';
+  const { text, textSecondary, surface, accent } = theme.colors;
   const [place, setPlace] = useState<Place | null>(getPlace);
-  const [other, setOther] = useState(() => !isHome(getPlace())); // a place of one's own instead of the one in the app
   const [code, setCode] = useState('');
   const [hand, setHand] = useState(false);
   const [url, setUrl] = useState('');
   const [key, setKey] = useState('');
   const [placeBad, setPlaceBad] = useState<StringKey | null>(null);
-  const [fresh, setFresh] = useState(() => !expired && !!getHome() && !cacheGet('sync.who')); // never signed in here: most likely new
-  const [email, setEmail] = useState('');
-  const [pass, setPass] = useState('');
-  const [again, setAgain] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [why, setWhy] = useState<Trouble | null>(expired ? 'expired' : null);
-  const box = [styles.input, { color: text, backgroundColor: surface }];
-  const field = { placeholderTextColor: textSecondary, autoCapitalize: 'none' as const, autoCorrect: false, style: box };
+  const [fresh, setFresh] = useState(false);
+  const field = { placeholderTextColor: textSecondary, autoCapitalize: 'none' as const, autoCorrect: false, style: [styles.input, { color: text, backgroundColor: surface }] };
 
   const takeCode = (v: string) => {
     setCode(v);
@@ -176,21 +179,9 @@ function Join() {
     setPlaceBad(null);
     setPlace({ url: cleanUrl(url), key: key.trim() });
   };
-  const ready = !!place && /\S+@\S+\.\S+/.test(email) && (fresh ? pass.length >= 8 && pass === again : pass.length > 0) && !busy;
-  const go = async () => {
-    if (!ready) return;
-    setBusy(true);
-    setWhy(null);
-    try {
-      await connect(place!, email, pass, fresh);
-    } catch (e) {
-      setWhy(e instanceof CloudError ? e.why : 'server');
-      setBusy(false);
-    }
-  };
   return (
     <>
-      {other && <View style={styles.card}>
+      <View style={styles.card}>
         <FrostFill radius={24} />
         <Text style={{ color: text, fontSize: 15, fontWeight: '800' }}>{t('sync.place')}</Text>
         {place ? (
@@ -217,30 +208,12 @@ function Join() {
             )}
           </>
         )}
-      </View>}
+      </View>
       {place && (
         <Animated.View entering={FadeIn.duration(200)} style={styles.card}>
           <FrostFill radius={24} />
-          <View style={[styles.seg, { backgroundColor: surface }]}>
-            {[false, true].map((f) => (
-              <Tap key={String(f)} kind="button" radius={16} onPress={() => (setFresh(f), setWhy(null))} accessibilityState={{ selected: fresh === f }} style={[styles.segItem, fresh === f && { backgroundColor: accent }]}>
-                <Text style={{ color: fresh === f ? onAccent : textSecondary, fontSize: 14, fontWeight: '800' }}>{t(f ? 'sync.signUp' : 'sync.signIn')}</Text>
-              </Tap>
-            ))}
-          </View>
-          <TextInput {...field} value={email} onChangeText={setEmail} placeholder={t('sync.email')} keyboardType="email-address" autoComplete="email" />
-          <TextInput {...field} value={pass} onChangeText={setPass} placeholder={t(fresh ? 'sync.password8' : 'sync.password')} secureTextEntry autoComplete={fresh ? 'new-password' : 'current-password'} onSubmitEditing={fresh ? undefined : go} />
-          {fresh && <TextInput {...field} value={again} onChangeText={setAgain} placeholder={t('sync.passwordAgain')} secureTextEntry autoComplete="new-password" onSubmitEditing={go} />}
-          {fresh && again.length >= pass.length && pass.length > 0 && again !== pass ? <Text style={styles.bad}>{t('sync.noMatch')}</Text> : null}
-          {why && <Text style={styles.bad}>{t(`sync.why.${why}`)}</Text>}
-          <Button label={busy ? '…' : t(fresh ? 'sync.signUp' : 'sync.signIn')} off={!ready} onPress={go} />
-          <Text style={{ color: textSecondary, fontSize: 12, lineHeight: 17 }}>{`${t('sync.merge')}${fresh ? ` ${t('sync.forgot')}` : ''}`}</Text>
+          <SignForm place={place} fresh={fresh} onFresh={setFresh} />
         </Animated.View>
-      )}
-      {getHome() && (
-        <Tap kind="button" radius={12} onPress={() => (setOther(!other), setPlace(other ? getHome() : null), setCode(''), setPlaceBad(null))} style={{ alignSelf: 'center', padding: 10 }}>
-          <Text style={{ color: textSecondary, fontSize: 12, fontWeight: '600' }}>{t(other ? 'sync.homePlace' : 'sync.otherPlace')}</Text>
-        </Tap>
       )}
     </>
   );
@@ -254,7 +227,5 @@ const styles = StyleSheet.create({
   card: { borderRadius: 24, overflow: 'hidden', marginBottom: 12, padding: 16, gap: 10 },
   input: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15 },
   btn: { height: 46, borderRadius: 23, overflow: 'hidden', flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  seg: { flexDirection: 'row', borderRadius: 18, padding: 3, marginBottom: 2 },
-  segItem: { flex: 1, height: 36, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   bad: { color: '#FF8A80', fontSize: 13, lineHeight: 18 },
 });

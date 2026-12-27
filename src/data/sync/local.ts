@@ -223,7 +223,23 @@ export function takePlays(plays: RemotePlay[], tracks: TrackRow[]): number {
   return n;
 }
 
-// another account: everything here counts as new again
+// anything of the person's own here?
+export const hasLibrary = () => dbSafe(false, (d) => ['liked', 'playlists', 'saved', 'play_history'].some((t) => !!d.getFirstSync(`SELECT 1 FROM ${t} LIMIT 1`)));
+// somebody else signs in on this device: what the last person had stays in that person's account, not here. Downloaded
+// songs belong to the device and stay
+export function empty() {
+  const done = dbSafe(false, (d) => {
+    d.withTransactionSync(() => {
+      for (const t of ['liked', 'playlist_tracks', 'playlists', 'saved', 'play_history', 'sync_items']) d.runSync(`DELETE FROM ${t}`);
+      for (const k of [...KV, 'avatar.frame', 'zyx.favGenres']) d.runSync('DELETE FROM kv WHERE key = ?', [k]);
+      d.runSync("DELETE FROM kv WHERE key LIKE 'home:%'");
+    });
+    return true;
+  });
+  if (!done) throw new Error('db');
+}
+
+// another place: everything here counts as new again
 export function forget() {
   dbSafe(undefined, (d) => {
     d.runSync('DELETE FROM sync_items');

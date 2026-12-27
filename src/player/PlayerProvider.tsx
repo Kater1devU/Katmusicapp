@@ -8,7 +8,7 @@ import { audio, musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { sleepBlocksCrossfade, sleepTick } from './sleepTimer';
 import { bigThumb } from '../components/Cover';
 import { pushWidget } from './widget';
-import { onSynced, startSync } from '../data/sync';
+import { onLeft, onSynced, startSync } from '../data/sync';
 import { getLikedIds, PlayContext, recordPlay, setLastPlaySecs, setLiked as saveLiked } from '../data/db';
 import { localUri } from '../data/downloads';
 import { Image as ExpoImage } from 'expo-image';
@@ -798,6 +798,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (cur) load(cur);
       return;
     }
+    if (!queueRef.current.length) return; // after signing out the player still holds the last song
     const p = audio().getPlayer();
     if (p.playing) p.pause();
     else p.play();
@@ -812,6 +813,32 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       p.pause();
     } catch {}
   }, []);
+
+  // signed out: silence, an empty queue, nothing left to come back to
+  useEffect(
+    () =>
+      onLeft(() => {
+        pause();
+        reqId.current++;
+        loadingRef.current = false;
+        failedRef.current = false;
+        needsLoad.current = false;
+        resumeAt.current = 0;
+        pendingSeek.current = null;
+        loadAtRef.current = 0;
+        try {
+          if (musicSupported) audio().hideNowPlaying();
+        } catch {}
+        commitQueue([], 0);
+        setIsPlaying(false);
+        setLoading(false);
+        setFailed(false);
+        setProgress(0);
+        setDuration(0);
+        AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
+      }),
+    [pause, commitQueue]
+  );
 
   const seekTo = useCallback((s: number) => {
     if (!musicSupported || queueRef.current.length === 0) return;

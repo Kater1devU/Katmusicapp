@@ -263,6 +263,17 @@ export function showNowPlaying(meta: AudioMetadata) {
 }
 
 
+// nothing to play any more (signed out): the controls leave the notification too
+export function hideNowPlaying() {
+  if (!pl || !lockScreenOn) return;
+  lockScreenOn = false;
+  try {
+    pl.setActiveForLockScreen(false);
+  } catch (e) {
+    console.warn('[lockscreen]', e);
+  }
+}
+
 // ---------------- Crossfade giữa bài ----------------
 // 23/12: the length is the user's choice, 0 (off) to 6 s in half seconds (Audio mode → Crossfade); the "6 giây" below is
 // the longest one.

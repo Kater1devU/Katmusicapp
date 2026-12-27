@@ -27,6 +27,7 @@ const val = (a) => a.map((v) => (v === undefined ? null : typeof v === 'boolean'
 contextBridge.exposeInMainWorld('katDesktop', {
   version: arg('kat-version'),
   secret: { get: () => ipcRenderer.sendSync('kat-secret'), set: (text) => ipcRenderer.sendSync('kat-secret', String(text)) },
+  login: { start: (url) => ipcRenderer.invoke('kat-login', String(url)), stop: () => ipcRenderer.send('kat-login-stop') },
   db: {
     exec: (sql) => db.exec(sql),
     all: (sql, a) => prep(sql).all(...val(a)).map((r) => ({ ...r })),

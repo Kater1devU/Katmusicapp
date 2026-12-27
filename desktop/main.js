@@ -4,6 +4,7 @@
 //   kat://app/file/<path>   a file the app saved (songs, covers, backgrounds)
 const { Menu, app, BrowserWindow, ipcMain, net, protocol, safeStorage, session, shell } = require('electron');
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
 const { Readable } = require('stream');
 const { pathToFileURL } = require('url');
@@ -226,6 +227,38 @@ ipcMain.on('kat-secret', (e, text) => {
     e.returnValue = text === undefined ? '' : false;
   }
 });
+
+// Signing in with Google: in the ordinary browser, which then comes back to this address on this very computer
+let endLogin = null;
+const backPage = (ok) => `<!doctype html><meta charset="utf-8"><title>Kat</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#1c1526;color:#fff;font:600 20px/1.5 system-ui;text-align:center"><p>${ok ? 'Đăng nhập xong. Bạn có thể đóng trang này và quay lại Kat.<br><small style="opacity:.7;font-weight:400">Signed in. You can close this page and go back to Kat.</small>' : 'Chưa đăng nhập được. Quay lại Kat và thử lại.<br><small style="opacity:.7;font-weight:400">Not signed in. Go back to Kat and try again.</small>'}</p>`;
+ipcMain.handle('kat-login', (e, url) => {
+  if (!/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+\/auth\/v1\/authorize\?/.test(url)) return { code: '', error: 'url' };
+  endLogin?.(null);
+  return new Promise((answer) => {
+    const server = http.createServer((q, s) => {
+      const u = new URL(q.url, 'http://127.0.0.1');
+      if (q.method !== 'GET' || u.pathname !== '/login') return s.writeHead(404).end();
+      const code = u.searchParams.get('code') ?? '';
+      s.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', connection: 'close' }).end(backPage(!!code));
+      end({ code, error: code ? '' : (u.searchParams.get('error_description') ?? u.searchParams.get('error') ?? 'none').slice(0, 200) });
+      const win = BrowserWindow.fromWebContents(e.sender);
+      if (win?.isMinimized()) win.restore();
+      win?.show();
+      win?.focus();
+    });
+    const late = setTimeout(() => end(null), 5 * 60000);
+    const end = (r) => {
+      clearTimeout(late);
+      if (endLogin === end) endLogin = null;
+      server.close();
+      answer(r);
+    };
+    endLogin = end;
+    server.on('error', () => end({ code: '', error: 'port' }));
+    server.listen(47831, '127.0.0.1', () => shell.openExternal(url));
+  });
+});
+ipcMain.on('kat-login-stop', () => endLogin?.(null));
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // Electron's own File / Edit / View, which came up with Alt

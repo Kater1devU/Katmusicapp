@@ -365,6 +365,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       .then((raw) => {
         // the computer version starts out in the theme its owner uses on the phone; the snow scene fills a wide window best
         if (!raw && alive && desktop) setThemeState((t) => derive({ ...t, language: 'vi', style: 'glass', preset: 'blocks', followSystem: false, effects: { ...t.effects, blocksScene: 'snow' }, player: { ...t.player, look: 'balloon', before: 'classic' } }));
+        // a phone in Vietnam starts in Vietnamese: the first thing it shows is the sign-up page
+        if (!raw && alive && !desktop && deviceCountry() === 'VN') setThemeState((t) => ({ ...t, language: 'vi' }));
         if (!raw || !alive) return;
         const saved = JSON.parse(raw);
         const t = sanitize(merge(defaultTheme, migrate(saved)));
@@ -546,6 +548,27 @@ export function PlayerLookScope({ look, children }: { look: NonNullable<Theme['p
   const value = useMemo(
     () => (ctx && (ctx.theme.player.look ?? 'classic') !== look ? { ...ctx, theme: { ...ctx.theme, player: { ...ctx.theme.player, look } } } : ctx),
     [ctx, look]
+  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+// One Blocks scene whatever theme is on (the sign-up page): everything under it reads its colours and its picture
+export function SceneScope({ scene, children }: { scene: BlocksScene; children: React.ReactNode }) {
+  const ctx = useContext(ThemeContext);
+  const value = useMemo(
+    () =>
+      ctx && {
+        ...ctx,
+        theme: derive({
+          ...ctx.theme,
+          style: 'glass',
+          preset: 'blocks',
+          accent: 'green',
+          background: { ...ctx.theme.background, type: 'preset', uri: '' },
+          effects: { ...ctx.theme.effects, blocksScene: scene, ambient: { ...ctx.theme.effects.ambient, blocks: true } },
+        }),
+      },
+    [ctx, scene]
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

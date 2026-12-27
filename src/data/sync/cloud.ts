@@ -75,6 +75,7 @@ function keep(s: Session | null) {
   else cacheDel(SESSION);
 }
 
+// body null: only reading
 async function ask(p: Place, path: string, body: unknown, token?: string): Promise<{ status: number; json: any }> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const stop = new AbortController();
   const id = setTimeout(() => stop.abort(), 20000);
@@ -82,9 +83,9 @@ async function ask(p: Place, path: string, body: unknown, token?: string): Promi
   let text: string;
   try {
     r = await fetch(p.url + path, {
-      method: 'POST',
+      method: body === null ? 'GET' : 'POST',
       headers: { apikey: p.key, 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : null) },
-      body: JSON.stringify(body),
+      body: body === null ? undefined : JSON.stringify(body),
       signal: stop.signal,
     });
     text = await r.text();
@@ -126,6 +127,26 @@ export async function signIn(p: Place, email: string, password: string, fresh = 
   keep(s);
   return s;
 }
+// back from Google with a code (google.ts). Also what Google says the person is called
+export async function signInWithCode(p: Place, code: string, verifier: string): Promise<{ session: Session; name: string; picture: string | null }> {
+  const { status, json } = await ask(p, '/auth/v1/token?grant_type=pkce', { auth_code: code, code_verifier: verifier });
+  if (status !== 200 || !json?.access_token) throw new CloudError('server', `google ${status} ${String(json?.error_code ?? json?.msg ?? '')}`);
+  setPlace(p);
+  const session = toSession(json);
+  keep(session);
+  const m = json.user.user_metadata ?? {};
+  const picture = String(m.avatar_url ?? m.picture ?? '');
+  return { session, name: String(m.full_name ?? m.name ?? '').trim().slice(0, 24), picture: /^https:\/\//.test(picture) ? picture : null };
+}
+// has the owner of the place turned Google on? null: could not ask
+export async function hasGoogle(p: Place): Promise<boolean | null> {
+  try {
+    const { status, json } = await ask(p, '/auth/v1/settings', null);
+    return status === 200 ? json?.external?.google === true : null;
+  } catch {
+    return null;
+  }
+}
 export function signOut() {
   const s = getSession();
   const p = getPlace();
@@ -137,6 +158,7 @@ let renewing: Promise<void> | null = null;
 function renew(p: Place, s: Session) {
   renewing ??= (async () => {
     const { status, json } = await ask(p, '/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh });
+    if (getSession() !== s) return; // signed out meanwhile: stays so
     if (status === 200 && json?.access_token) return keep(toSession(json));
     if (status >= 500 || status === 429) throw new CloudError('server', String(status));
     keep(null);
@@ -148,11 +170,17 @@ function renew(p: Place, s: Session) {
 export async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const p = getPlace();
   if (!p || !getSession()) throw new CloudError('expired');
-  if (getSession()!.until < Date.now() + 60000) await renew(p, getSession()!);
-  let r = await ask(p, `/rest/v1/rpc/${fn}`, args, getSession()!.access);
+  // signed out in the meantime: nothing to ask with
+  const now = () => {
+    const s = getSession();
+    if (!s) throw new CloudError('expired');
+    return s;
+  };
+  if (now().until < Date.now() + 60000) await renew(p, now());
+  let r = await ask(p, `/rest/v1/rpc/${fn}`, args, now().access);
   if (r.status === 401) {
-    await renew(p, getSession()!);
-    r = await ask(p, `/rest/v1/rpc/${fn}`, args, getSession()!.access);
+    await renew(p, now());
+    r = await ask(p, `/rest/v1/rpc/${fn}`, args, now().access);
   }
   if (r.status === 404) throw new CloudError('tables');
   if (r.json?.code === '53400') throw new CloudError('full');

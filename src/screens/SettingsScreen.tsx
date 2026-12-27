@@ -110,7 +110,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const syncRow = (
     <>
       <Group label="" color={GROUP_COLORS.sky} style={{ marginTop: 8 }} bare>
-        <Row first left={<IconTile name="sync" />} title={t('sync.title')} hint={sync.trouble && sync.trouble !== 'offline' ? t(`sync.why.${sync.trouble}`) : sync.email ? t('sync.rowOn', { email: sync.email }) : t('sync.rowHint')} right={<Chevron />} onPress={() => push({ type: 'sync' })} />
+        <Row first left={<IconTile name="person" />} title={t('sync.title')} hint={sync.trouble && sync.trouble !== 'offline' ? t(`sync.why.${sync.trouble}`) : sync.email ? t('sync.rowOn', { email: sync.email }) : t('sync.rowHint')} right={<Chevron />} onPress={() => push({ type: 'sync' })} />
       </Group>
       <ProfileEditSheet
         visible={editOpen}

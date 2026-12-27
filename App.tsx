@@ -45,6 +45,7 @@ import { WrapHost } from './src/screens/WrapScreen';
 import { AccountDrawer, DrawerPush } from './src/components/AccountDrawer';
 import { TabId } from './src/theme/types';
 import { DropPreview } from './src/components/DropPreview';
+import { AccountGate } from './src/screens/AccountGate';
 import { LibraryScreen } from './src/screens/LibraryScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -1032,7 +1033,9 @@ export default function App() {
               {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
               <Boot>
                   <ThemeTransition>
-                    <Root />
+                    <AccountGate>
+                      <Root />
+                    </AccountGate>
                   </ThemeTransition>
               </Boot>
             </NavProvider>

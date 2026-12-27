@@ -46,8 +46,8 @@ export const tracks: Track[] = [
 ];
 
 export const profile = {
-  name: 'Espiso',
-  tag: 'sing',
+  name: 'Kat',
+  tag: 'kat',
   wallColor: '#0B4A7A',
   avatarColor: '#C25B3C',
 };

@@ -7,6 +7,8 @@ export type DesktopBridge = {
   db: { exec(sql: string): void; all(sql: string, args: unknown[]): Record<string, unknown>[]; run(sql: string, args: unknown[]): { changes: number; lastInsertRowId: number } };
   // one short text that only this Windows account can open (the sign-in); set: false = this computer cannot lock it
   secret?: { get(): string; set(text: string): boolean };
+  // Google in the ordinary browser; null = given up. error: what came back instead of a code, 'port' = the address is taken
+  login?: { start(url: string): Promise<{ code: string; error: string } | null>; stop(): void };
   // paths are relative to the app's own folder ("document/..." or "cache/..."); nothing outside it can be reached
   fs: {
     stat(p: string): { dir: boolean; size: number } | null;
