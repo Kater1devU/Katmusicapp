@@ -36,7 +36,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { ActivityIndicator, Image, LayoutChangeEvent, PixelRatio, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Modal } from '../components/kit/Modal';
 import { Text, TextInput } from '../components/T';
-import Animated, { Easing, FadeIn, FadeOut, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { setDockCollapsed, useDockCollapse } from '../components/dockCollapse';
 import { Prof } from '../components/JankMonitor';
 import { onHomeReselect, onTabShown, openLibraryPlaylists } from '../nav/homeEvents';

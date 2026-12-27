@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as Font from 'expo-font';
 import { log as appLog } from '../data/applog';
+import { LITE } from '../data/lite';
 import { useTheme } from './ThemeProvider';
 
 // Display font for Pop titles: Archivo Black weight (900) at width 118, made as one static file from the
@@ -52,7 +53,20 @@ export function loadFonts() {
     'ZyxToon-Bold': require('../../assets/fonts/ZyxToon-Bold.ttf'),
     'ZyxToon-Black': require('../../assets/fonts/ZyxToon-Black.ttf'),
     // the block players: VT323 (SIL OFL 1.1, licence in assets/fonts/OFL-KatPixel.txt), a pixel face with Vietnamese
-    [PIXEL_FONT]: require('../../assets/fonts/KatPixel.ttf'),
+    // and a face for each of the other players (28/12, screens/lettering.tsx); in light mode they are not on
+    ...(LITE
+      ? null
+      : {
+          [PIXEL_FONT]: require('../../assets/fonts/KatPixel.ttf'),
+          KatWood: require('../../assets/fonts/KatWood.ttf'), // Alfa Slab One
+          KatDisco: require('../../assets/fonts/KatDisco.ttf'), // Sansita Swashed
+          KatBoat: require('../../assets/fonts/KatBoat.ttf'), // Pacifico
+          KatCloud: require('../../assets/fonts/KatCloud.ttf'), // Baloo 2
+          KatRace: require('../../assets/fonts/KatRace.ttf'), // Kanit
+          KatNeon: require('../../assets/fonts/KatNeon.ttf'), // Tilt Neon
+          KatVinyl: require('../../assets/fonts/KatVinyl.ttf'), // Yeseva One
+          KatFrame: require('../../assets/fonts/KatFrame.ttf'), // Playfair Display
+        }),
   })
     .then(() => {
       ready = true;

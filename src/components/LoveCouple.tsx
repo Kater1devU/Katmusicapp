@@ -5,7 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { MotionSprite } from './MotionSprite';
 import { useFullClock } from '../player/fullClock';
 import Svg, { Path } from 'react-native-svg';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 
 const SHEET = require('../../assets/love/couple.webp');
 const SMALL = require('../../assets/love/couple-small.webp'); // for the card on Home

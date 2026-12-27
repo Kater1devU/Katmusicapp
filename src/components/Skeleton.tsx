@@ -3,7 +3,8 @@
 // jump. One pulse for a whole group (a single shared value), off with Reduce Motion.
 import React, { useEffect } from 'react';
 import { View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { useStill } from '../nav/motion';
 import { useTheme } from '../theme/ThemeProvider';
 

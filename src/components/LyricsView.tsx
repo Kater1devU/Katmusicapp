@@ -57,6 +57,9 @@ const inkA = (ink: string, a: number) => {
   return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
 };
 const useInk = () => React.useContext(InkCtx);
+// a player's own face (screens/lettering.tsx): its name, its size next to the phone's, and light around the line being sung
+export type Words = { family: string; k: number; glow?: string };
+const WordsCtx = React.createContext<Words | undefined>(undefined);
 // Pop player: the line being sung gets a highlighter-pen background in this colour
 const MarkCtx = React.createContext<string | null>(null);
 
@@ -75,9 +78,10 @@ const LyricLine = React.memo(function LyricLine({ text, state, near, onWidth }: 
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   const ink = useInk();
   const base = ink ? { color: inkA(ink, state === 'browse' ? 0.5 : 0.3) } : state === 'browse' ? styles.browse : styles.dim;
-  const on = ink ? { color: ink } : styles.active;
+  const words = React.useContext(WordsCtx);
+  const on = ink ? (words?.glow ? { color: ink, textShadowColor: words.glow, textShadowRadius: 14, textShadowOffset: styles.active.textShadowOffset } : { color: ink }) : styles.active;
   const k = React.useContext(ScaleCtx);
-  const size = k === 1 ? null : { fontSize: Math.round(30 * k), lineHeight: Math.round(38 * k) };
+  const size = words ? { fontFamily: words.family, fontWeight: 'normal' as const, fontSize: Math.round(30 * k * words.k), lineHeight: Math.round(40 * k) } : k === 1 ? null : { fontSize: Math.round(30 * k), lineHeight: Math.round(38 * k) };
   return (
     <View>
       <KText
@@ -203,7 +207,7 @@ function MusicNotes({ active }: { active: boolean }) {
 
 // Text size multiplier (1 = full size). The landscape bento tile uses a smaller size so lines fit the tile
 const ScaleCtx = React.createContext(1);
-type LyricsProps = React.ComponentProps<typeof LyricsViewInner> & { ink?: string; mark?: string; scale?: number };
+type LyricsProps = React.ComponentProps<typeof LyricsViewInner> & { ink?: string; mark?: string; scale?: number; font?: Words };
 export function LyricsView(props: LyricsProps) {
   // Android, player still growing: a new song's lines are not built yet. What was drawn before is left alone, and hidden
   // when it belongs to another song; the new lines come as soon as the player is open (lightOpen.ts)
@@ -216,9 +220,11 @@ export function LyricsView(props: LyricsProps) {
   const view = (
     <ScaleCtx.Provider value={p.scale ?? 1}>
     <InkCtx.Provider value={p.ink ?? null}>
+      <WordsCtx.Provider value={p.font}>
       <MarkCtx.Provider value={p.mark ?? null}>
         <LyricsViewInner {...p} />
       </MarkCtx.Provider>
+      </WordsCtx.Provider>
     </InkCtx.Provider>
     </ScaleCtx.Provider>
   );

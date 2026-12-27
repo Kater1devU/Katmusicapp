@@ -3,7 +3,8 @@
 // Giờ trong ~0,9 giây sau khi xoay, khối nào mới dựng sẽ trượt vào chỗ bằng lò xo, lần lượt cách nhau 45ms:
 // màn dọc trượt từ dưới lên, màn ngang cột trái trượt từ trái, cột phải từ phải. Mở app / đổi tab bình thường thì không chạy.
 // CHỈ trượt, không mờ dần (khung mờ dần từng làm mất kính — xem Glass.tsx)
-import { useReducedMotion, withDelay, withSpring } from 'react-native-reanimated';
+import { withDelay, withSpring } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 
 let lastLand: boolean | null = null;
 let rotatedAt = 0;

@@ -51,8 +51,8 @@ type Box = { x: number; y: number; width: number; height: number };
 
 type Gpu = { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; handle: number; gr: any; lost: boolean; onLost: (() => void) | null; knows: Set<string> };
 const spare: Gpu[] = [];
-const KEEP = 4; // a page may have 16 of them at most; about five are in use at a time
-const ROOM = 384 * 1024 * 1024; // pictures kept on the graphics card, for each
+const KEEP = 2; // a page may have 16 of them at most; about five are in use at a time
+const ROOM = 192 * 1024 * 1024; // pictures kept on the graphics card, for each
 
 function makeGpu(): Gpu | null {
   const CK = kit();

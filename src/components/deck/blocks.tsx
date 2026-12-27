@@ -2,7 +2,8 @@
 // night sky). Used when the Blocks theme is on; the controls themselves are the tape deck's.
 import React, { useEffect, useRef } from 'react';
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
+import { useReducedMotion } from '../../motion';
 import { Text } from '../T';
 import type { DeckLook } from './look';
 

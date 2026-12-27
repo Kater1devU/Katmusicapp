@@ -2,7 +2,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
-import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { useScreenSize } from './ScreenSize';
 
 const HEART = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000'];

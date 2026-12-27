@@ -1,7 +1,7 @@
 {
   "name": "kat-desktop",
   "productName": "Kat",
-  "version": "0.5.1",
+  "version": "0.5.3",
   "description": "Kat for Windows",
   "author": "Kat",
   "private": true,

@@ -7,6 +7,7 @@
 import React, { useContext, useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { LITE } from '../../data/lite';
 import { skinMode } from '../../theme/skin';
 import { useGlassA11y } from '../../theme/a11y';
 import { BLUR_REDUCTION, countLiveBlur, useBlurLevel } from '../glass/blurLevel';
@@ -22,8 +23,8 @@ export function HazeFill({ radius, dark: force }: { radius: number; dark?: boole
   const dark = force || skinMode.dark;
   const rgb = dark ? '30,31,35' : '248,248,250';
   const level = useBlurLevel(); // Android: how much blur this phone can take (glass/blurLevel.ts)
-  const can = !a11y.reduceTransparency && (!ANDROID || (ANDROID_12 && !!target && !inside));
-  const live = can && level !== 'off';
+  const can = !LITE && !a11y.reduceTransparency && (!ANDROID || (ANDROID_12 && !!target && !inside));
+  const live = can && level !== 'off' && !LITE;
   useEffect(() => {
     if (!ANDROID || !can) return;
     countLiveBlur(1);

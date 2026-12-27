@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { log } from '../data/applog';
+import { LITE } from '../data/lite';
 import { thumbCandidates } from '../components/Cover';
 
 const SIDE = 640;
@@ -47,7 +48,7 @@ export function useGrayCover(url: string | undefined | null, local?: string | nu
   const [s, setS] = useState<{ url: string; uri: string | null } | null>(null);
   const hit = url ? cache.get(url) : null;
   useEffect(() => {
-    if (!url || Platform.OS === 'web' || cache.has(url)) return;
+    if (!url || Platform.OS === 'web' || LITE || cache.has(url)) return;
     let alive = true;
     const id = setTimeout(() => {
       const net = thumbCandidates(url, SIDE);
@@ -58,6 +59,6 @@ export function useGrayCover(url: string | undefined | null, local?: string | nu
       clearTimeout(id);
     };
   }, [url, local]);
-  if (!url || Platform.OS === 'web') return null;
+  if (!url || Platform.OS === 'web' || LITE) return null; // light mode: in colour, nothing to draw
   return hit ?? (s?.url === url ? s.uri : undefined);
 }

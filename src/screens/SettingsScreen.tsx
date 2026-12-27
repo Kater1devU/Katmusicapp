@@ -1,4 +1,6 @@
 import { useSync } from '../data/sync';
+import { LITE, setLite } from '../data/lite';
+import { showToast } from '../components/toastBridge';
 import { desktop } from '../desktop/bridge';
 import { skinMode, mono } from '../theme/skin';
 import { useEntered } from '../nav/SwipeBack';
@@ -125,6 +127,17 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </>
   );
 
+  // Light mode starts the app again (data/lite.ts): asked first, the song that is playing stops
+  const askLite = () =>
+    sheet.openConfirm({
+      title: t(LITE ? 'settings.liteOff' : 'settings.liteOn'),
+      sub: t(LITE ? 'settings.liteOffSub' : 'settings.liteOnSub'),
+      ok: t(LITE ? 'settings.liteOffOk' : 'settings.liteOnOk'),
+      onOk: () => {
+        setTimeout(() => void setLite(!LITE).then((ok) => ok || showToast('settings.liteByHand')), 350); // the question goes first
+      },
+    });
+
   // Appearance (design B): four live previews (theme, player, dock, icon), then Language as a plain row
   const appearance = (
     <View style={{ marginTop: pop ? 30 : 26 }}>
@@ -135,11 +148,14 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
       ) : (
         <Text style={[styles.groupLabel, { color: textSecondary }, skinMode.id === 'cartoon' && { marginBottom: 12 }]}>{t('settings.group.appearance')}</Text>
       )}
-      <LookTiles
-        onTheme={() => push({ type: 'themeStudio' })}
-        onPlayer={() => setPlayerLook(PLAYER_LOOKS[(PLAYER_LOOKS.indexOf(lookOf(theme.player.look)) + 1) % PLAYER_LOOKS.length])}
-        onDock={() => push({ type: 'dock' })}
-      />
+      {/* light mode has one look of its own: nothing to pick */}
+      {!LITE && (
+        <LookTiles
+          onTheme={() => push({ type: 'themeStudio' })}
+          onPlayer={() => setPlayerLook(PLAYER_LOOKS[(PLAYER_LOOKS.indexOf(lookOf(theme.player.look)) + 1) % PLAYER_LOOKS.length])}
+          onDock={() => push({ type: 'dock' })}
+        />
+      )}
       {/* Language names are always written in their own language, so everyone can find theirs */}
       <Group label="" color={GROUP_COLORS.yellow} style={{ marginTop: theme.style === 'cartoon' ? 28 : 8 }} bare>
         <Row
@@ -148,6 +164,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
           title={t('settings.language')}
           right={<Seg options={LANGUAGES.map((l) => l.id)} value={theme.language} onSelect={setLanguage} labels={Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]))} />}
         />
+        <Row left={<IconTile name="leaf" />} title={t('settings.lite')} hint={t(LITE ? 'settings.liteOnHint' : 'settings.liteHint')} right={<Toggle value={LITE} onChange={askLite} />} />
       </Group>
     </View>
   );

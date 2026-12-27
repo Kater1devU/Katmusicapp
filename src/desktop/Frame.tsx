@@ -45,6 +45,12 @@ export function columnsFor(width: number, height: number, shape: number | null =
   const player = Math.max(340, Math.min(width - bar - PAGE, Math.max(height * SLIM, Math.min(height * BROAD, want))));
   return { bar, player: Math.round(player) };
 }
+// the size of the player in this window, also for what is inside a column (useScreenSize is that column's there)
+export function usePlayerSize() {
+  const { width, height } = useWindowDimensions();
+  const shape = useSyncExternalStore(listen, getOwn);
+  return { width: columnsFor(width, height, shape).player || width, height };
+}
 export function useColumnsHere(): Columns {
   const { width, height } = useScreenSize();
   const shape = useSyncExternalStore(listen, getOwn);

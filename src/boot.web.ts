@@ -1,6 +1,7 @@
 // The computer version (desktop/) and the page opened in a browser: the drawing library has to be loaded before the app
 import { registerRootComponent } from 'expo';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
+import { LITE } from './data/lite';
 import { desktop, viaShell } from './desktop/bridge';
 
 if (desktop) {
@@ -38,10 +39,11 @@ if (desktop) {
   window.addEventListener('unhandledrejection', (e) => again(e.reason));
 }
 
-// Windows' "show animations" switch, off on many computers set up for games, would stop every animation of the app
+// Windows' "show animations" switch, off on many computers set up for games, would stop every animation of the app. Only
+// light mode does
 if (desktop) {
   const ask = window.matchMedia.bind(window);
-  window.matchMedia = (q: string) => ask(/prefers-reduced-motion/.test(q) ? 'not all' : q);
+  window.matchMedia = (q: string) => ask(/prefers-reduced-motion/.test(q) ? (LITE ? 'all' : 'not all') : q);
 }
 
 // The wrapper a touch area adds has no box of its own in a browser and says it is at 0,0: places measured from it came out

@@ -4,7 +4,8 @@
 // Eyes are two dots thick everywhere: upright bars when he is calm, arches when happy, flat bars when sleepy or sad.
 import React, { useContext, useEffect } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useFrameCallback, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { alexScroll } from '../data/alexEyes';
 import { TabFadeCtx } from './tabFade';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';

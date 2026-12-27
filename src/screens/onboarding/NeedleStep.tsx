@@ -6,17 +6,8 @@ import React, { useEffect, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/T';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../../motion';
 import { scheduleOnRN } from 'react-native-worklets';
 import { hapticSnap } from '../../components/haptics';
 import { CONDENSED_FONT } from '../../theme/fonts';

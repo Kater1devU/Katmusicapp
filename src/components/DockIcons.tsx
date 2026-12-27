@@ -5,7 +5,8 @@
 import React, { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { Text } from './T';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RoomIcon } from './ZyxIcons';
 import { Ionicons } from '@expo/vector-icons';

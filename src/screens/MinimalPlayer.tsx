@@ -12,7 +12,8 @@ import { useUserVolume } from '../player/userVolume';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/T';
@@ -30,6 +31,7 @@ import { useFxMode, useFxSpeed, useReverb } from '../player/fxEngine';
 import { usePlayerPick, useProgress } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
 import { localCover } from '../data/downloads';
+import { LITE } from '../data/lite';
 import { audio, musicSupported } from '../music/lazy';
 import { useGrayCover } from '../theme/grayCover';
 import { useTheme } from '../theme/ThemeProvider';
@@ -354,7 +356,7 @@ export function MinimalNowPlaying({
 }
 
 // the web build has no Skia; its live filter does the same there. A phone that could not draw the grey cover shows it in colour
-const WEB_GREY = process.env.EXPO_OS === 'web' ? ({ filter: 'grayscale(1) contrast(1.16)' } as object) : null;
+const WEB_GREY = process.env.EXPO_OS === 'web' && !LITE ? ({ filter: 'grayscale(1) contrast(1.16)' } as object) : null;
 
 const styles = StyleSheet.create({
   head: { position: 'absolute', left: 14, right: 14, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

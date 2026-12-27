@@ -16,9 +16,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Image as RNImage, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { PlayerDots } from '../components/MoreDots';
 import { Text } from '../components/T';
-import Animated, {
-  cancelAnimation, Easing, makeMutable, withDelay, interpolate, interpolateColor, useAnimatedProps, useAnimatedReaction, useFrameCallback, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue,
-} from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, makeMutable, withDelay, interpolate, interpolateColor, useAnimatedProps, useAnimatedReaction, useFrameCallback, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
 import { Canvas, Fill, Shader } from '@shopify/react-native-skia';
@@ -37,6 +36,7 @@ import { PlayPauseGlyph, SkipGlyph, useBounce } from '../components/PlayerIcons'
 import { useScreenSize } from '../components/ScreenSize';
 import { useVinylFlags } from '../debug/vinylFlags';
 import { log } from '../data/applog';
+import { useOwnFace } from './lettering';
 
 const ACCENT = '#E8C9A0';
 const TEXT = '#F3EEE8';
@@ -199,6 +199,7 @@ export type VinylProps = {
 
 // memo: chỉ vẽ lại khi có prop thật sự đổi (các phần truyền vào đều được dựng sẵn bằng useMemo ở NowPlayingScreen)
 export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
+  const own = useOwnFace('vinyl');
   const win = useScreenSize();
   const W = win.width;
   const H = win.height;
@@ -684,8 +685,8 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
 
       {/* nghệ sĩ + tên bài, canh giữa trên viên kính */}
       <View pointerEvents="none" style={[styles.info, { bottom: ctlBottom + 68 + 12 + PILL + 16 }]}>
-        <Text numberOfLines={1} style={styles.artist}>{p.artist}</Text>
-        <Text numberOfLines={1} style={styles.title}>{p.title}</Text>
+        <Text numberOfLines={1} style={[styles.artist, own]}>{p.artist}</Text>
+        <Text numberOfLines={1} style={[styles.title, own]}>{p.title}</Text>
       </View>
 
       {/* viên kính ( ❤️ | hiệu ứng ), ngay trên 3 nút */}
@@ -731,6 +732,7 @@ function LandPanel({
   p: VinylProps; g: Geo; W: number; insets: { top: number; bottom: number; left: number; right: number }; lyricsLive: boolean;
   playBg: ReturnType<typeof useAnimatedStyle>; style: ReturnType<typeof useAnimatedStyle>;
 }) {
+  const own = useOwnFace('vinyl');
   const left = g.panelL;
   const right = W - Math.max(insets.right, 12) - 8;
   const showLyrics = p.lyricsOpen && !p.noLyrics;
@@ -754,8 +756,8 @@ function LandPanel({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} pointerEvents="box-none">
         <View style={{ flex: 1, minWidth: 0 }} pointerEvents="none">
           <Animated.View style={lyrStyle}>
-            <Text numberOfLines={1} style={styles.artist}>{p.artist}</Text>
-            <Text numberOfLines={1} style={[styles.title, { fontSize: 20 }]}>{p.title}</Text>
+            <Text numberOfLines={1} style={[styles.artist, own]}>{p.artist}</Text>
+            <Text numberOfLines={1} style={[styles.title, { fontSize: 20 }, own]}>{p.title}</Text>
           </Animated.View>
         </View>
         <View style={{ flexDirection: 'row' }}>
@@ -770,8 +772,8 @@ function LandPanel({
           </Animated.View>
         )}
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, bigStyle]}>
-          <Text numberOfLines={1} style={[styles.artist, { fontSize: 16 }]}>{p.artist}</Text>
-          <Text numberOfLines={2} style={[styles.title, { fontSize: 30, textAlign: 'left' }]}>{p.title}</Text>
+          <Text numberOfLines={1} style={[styles.artist, { fontSize: 16 }, own]}>{p.artist}</Text>
+          <Text numberOfLines={2} style={[styles.title, { fontSize: 30, textAlign: 'left' }, own]}>{p.title}</Text>
         </Animated.View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 6 }} pointerEvents="box-none">
@@ -1055,6 +1057,7 @@ const VinylArc = React.memo(function VinylArc({
   g: Geo; lp: SharedValue<number>; accent: SharedValue<string>; scrubSV: SharedValue<number>; posSV: SharedValue<number>;
   holdRef: React.MutableRefObject<{ v: number; t: number }>; playing: boolean; duration: number; loading: boolean; failed: boolean;
 }) {
+  const own = useOwnFace('vinyl');
   const t = useT();
   const progress = useProgress();
   markRender('thanh thời gian');
@@ -1122,10 +1125,10 @@ const VinylArc = React.memo(function VinylArc({
       {/* số giờ: khung 0×0 đặt ở đầu đường chữ, xoay theo tiếp tuyến; chữ bám chân vào gốc khung (trái: bắt đầu tại gốc,
           phải: kết thúc tại gốc) */}
       <Animated.View pointerEvents="none" style={[styles.label, leftLabel]}>
-        <Text numberOfLines={1} style={[styles.labelText, { left: 0 }]}>{cur}</Text>
+        <Text numberOfLines={1} style={[styles.labelText, { left: 0 }, own]}>{cur}</Text>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.label, rightLabel]}>
-        <Text numberOfLines={1} style={[styles.labelText, { right: 0, textAlign: 'right' }, failed && { color: '#FF8A80' }]}>{right}</Text>
+        <Text numberOfLines={1} style={[styles.labelText, { right: 0, textAlign: 'right' }, own, failed && { color: '#FF8A80' }]}>{right}</Text>
       </Animated.View>
     </>
   );

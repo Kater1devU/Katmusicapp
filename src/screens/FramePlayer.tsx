@@ -16,7 +16,8 @@
 import { useUserVolume } from '../player/userVolume';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -36,6 +37,7 @@ import { hapticTick } from '../components/haptics';
 import { useFxMode, useFxSpeed, useReverb } from '../player/fxEngine';
 import { usePlayerPick, useProgress } from '../player/PlayerProvider';
 import { useLyrics } from '../music/lyrics';
+import { OWN, useOwnFace, useWords } from './lettering';
 import { audio, musicSupported } from '../music/lazy';
 import { useCoverGradient, type CoverGradient } from '../theme/coverGradient';
 import { useT } from '../i18n';
@@ -125,13 +127,14 @@ const Backdrop = React.memo(function Backdrop({ scene: c, W, H, id }: { scene: S
 
 // The two times under the frame. Only this reads the playing time, so the screen does not redraw with it
 const Times = React.memo(function Times({ duration }: { duration: number }) {
+  const own = useOwnFace('frame');
   const playing = useProgress();
   const held = useScrubSec();
   const now = held >= 0 ? held : playing;
   return (
     <>
-      <Text style={styles.time}>{fmt(duration ? Math.min(now, duration) : now)}</Text>
-      <Text style={styles.time}>{fmt(duration)}</Text>
+      <Text style={[styles.time, own]}>{fmt(duration ? Math.min(now, duration) : now)}</Text>
+      <Text style={[styles.time, own]}>{fmt(duration)}</Text>
     </>
   );
 });
@@ -235,6 +238,8 @@ export function FrameNowPlaying({
   const [words, setWords] = useState(false); // the large lyrics exist (kept until the way back has ended)
   const lp = useSharedValue(0);
   const lyr = useLyrics(track, active, duration);
+  const own = useOwnFace('frame');
+  const letters = useWords(OWN.frame.font, OWN.frame.words);
 
   // ---- colours: the new song's fade in over the old one's
   const grad = useCoverGradient(track.thumb?.replace(/=(w\d+-h\d+|s\d+)/, '=w120-h120'));
@@ -371,8 +376,8 @@ export function FrameNowPlaying({
   const smallWords = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0, 0.4], [1, 0], 'clamp'), transform: [{ translateX: -44 * lp.value }, { translateY: lift * lp.value }, { scale: 1 + 0.2 * lp.value }] }));
   const largeWords = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0.35, 0.85], [0, 1], 'clamp'), transform: [{ translateX: 44 * (1 - lp.value) }, { translateY: -lift * (1 - lp.value) }, { scale: 0.82 + 0.18 * lp.value }] }));
 
-  const bigLyrics = useMemo(() => <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={(land ? 0.86 : 0.8) * Math.min(1.12, k)} fadeStops={[0.12, 0.88]} />, [lyr.status, lyr.lyrics, seekTo, k]);
-  const lyrics = useMemo(() => <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={0.63 * Math.min(1.08, k)} fadeStops={[0.2, 0.8]} />, [lyr.status, lyr.lyrics, seekTo, k]);
+  const bigLyrics = useMemo(() => <LyricsView font={letters} status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={(land ? 0.86 : 0.8) * Math.min(1.12, k)} fadeStops={[0.12, 0.88]} />, [lyr.status, lyr.lyrics, seekTo, k, letters]);
+  const lyrics = useMemo(() => <LyricsView font={letters} status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} scale={0.63 * Math.min(1.08, k)} fadeStops={[0.2, 0.8]} />, [lyr.status, lyr.lyrics, seekTo, k, letters]);
   const noWords = lyr.status === 'done' && !lyr.lyrics;
   const rest = useMemo(() => (noWords ? queue.slice(index + 1, index + 13) : []), [noWords, queue, index]);
 
@@ -415,7 +420,7 @@ export function FrameNowPlaying({
         <View collapsable={false} style={[styles.head, land ? { left: wordsLeft, right: wordsRight - 8, top: headTop } : { top: headTop }]}>
           {land ? null : arrow}
           <Animated.View pointerEvents="none" style={[{ flex: 1, paddingLeft: land ? 0 : DOTS }, early]}>
-            {land ? null : <Text numberOfLines={1} style={styles.artist}>{artist}</Text>}
+            {land ? null : <Text numberOfLines={1} style={[styles.artist, own]}>{artist}</Text>}
           </Animated.View>
           {land ? arrow : null}
           <Animated.View pointerEvents={full ? 'none' : 'auto'} accessibilityElementsHidden={full} style={early}>
@@ -430,8 +435,8 @@ export function FrameNowPlaying({
       <CloseZone>
         <Animated.View collapsable={false} pointerEvents={full ? 'auto' : 'none'} accessibilityElementsHidden={!full} importantForAccessibility={full ? 'auto' : 'no-hide-descendants'} style={[styles.beside, { left: EDGE + SMALL + 12, right: land ? wordsRight + 88 : 12 + 88, top: cornerTop, height: SMALL }, nameIn]}>
           <Pressable onPress={() => open(false)} style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ color: SOFT, fontSize: 14, fontWeight: '500' }}>{artist}</Text>
-            <Text numberOfLines={longBeside ? 2 : 1} style={{ color: '#FFFFFF', fontSize: longBeside ? 14.5 : 18, lineHeight: longBeside ? 18 : undefined, fontWeight: '700', marginTop: 1 }}>{title}</Text>
+            <Text numberOfLines={1} style={[{ color: SOFT, fontSize: 14, fontWeight: '500' }, own]}>{artist}</Text>
+            <Text numberOfLines={longBeside ? 2 : 1} style={[{ color: '#FFFFFF', fontSize: longBeside ? 14.5 : 18, lineHeight: longBeside ? 18 : undefined, fontWeight: '700', marginTop: 1 }, own]}>{title}</Text>
           </Pressable>
         </Animated.View>
       </CloseZone>
@@ -461,8 +466,8 @@ export function FrameNowPlaying({
         <Times duration={duration} />
       </Animated.View>
       <Animated.View pointerEvents="none" style={[land ? { position: 'absolute', left: wordsLeft, right: wordsRight + 88, top: headTop + 2 } : { position: 'absolute', left: long ? 18 : 28, right: long ? 18 : 28, top: stageTop + S + (long && longSize < twoLines ? 30 : 26) }, nameOut]}>
-        {land ? <Text numberOfLines={1} style={{ color: SOFT, fontSize: 15, fontWeight: '500' }}>{artist}</Text> : null}
-        <Text numberOfLines={long ? 2 : 1} adjustsFontSizeToFit={!long} minimumFontScale={0.72} style={[styles.title, land && { textAlign: 'left', fontSize: 23, lineHeight: 30 }, long && { fontSize: longSize, lineHeight: Math.round(longSize * 1.26) }]}>{title}</Text>
+        {land ? <Text numberOfLines={1} style={[{ color: SOFT, fontSize: 15, fontWeight: '500' }, own]}>{artist}</Text> : null}
+        <Text numberOfLines={long ? 2 : 1} adjustsFontSizeToFit={!long} minimumFontScale={0.72} style={[styles.title, land && { textAlign: 'left', fontSize: 23, lineHeight: 30 }, long && { fontSize: longSize, lineHeight: Math.round(longSize * 1.26) }, own]}>{title}</Text>
       </Animated.View>
 
       <Animated.View pointerEvents={full ? 'none' : 'auto'} style={[{ position: 'absolute', left: wordsLeft, right: wordsRight, top: wordsTop, height: wordsH }, smallWords]}>
@@ -473,8 +478,8 @@ export function FrameNowPlaying({
               <Tap key={q.qid} kind="row" radius={10} onPress={() => jumpTo(q.qid)} accessibilityLabel={`${q.title}, ${q.artist}`} style={styles.song}>
                 {q.thumb ? <SmartImage url={q.thumb} size={120} style={styles.thumb} /> : <View style={[styles.thumb, { backgroundColor: GLASS }]} />}
                 <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '600' }}>{q.title}</Text>
-                  <Text numberOfLines={1} style={{ color: SOFT, fontSize: 12.5, marginTop: 1 }}>{q.artist}</Text>
+                  <Text numberOfLines={1} style={[{ color: '#FFFFFF', fontSize: 14, fontWeight: '600' }, own]}>{q.title}</Text>
+                  <Text numberOfLines={1} style={[{ color: SOFT, fontSize: 12.5, marginTop: 1 }, own]}>{q.artist}</Text>
                 </View>
               </Tap>
             ))}

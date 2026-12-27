@@ -10,8 +10,9 @@
 import { useUserVolume } from '../player/userVolume';
 import { VolumeCorner } from '../desktop/VolumeCorner';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PixelRatio, Image, Pressable, StatusBar, StyleSheet, View, type TextStyle, type ViewStyle } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, FadeInUp, FadeOut, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { PixelRatio, Image, Pressable, StatusBar, StyleSheet, View, type ViewStyle } from 'react-native';
+import Animated, { Easing, FadeIn, FadeInDown, FadeInUp, FadeOut, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +25,6 @@ import { QueueSheet } from '../components/QueueSheet';
 import { useScreenSize } from '../components/ScreenSize';
 import { useSleepTimerSheet } from '../components/sleepTimerSheet';
 import { useSoundSheet } from '../components/SoundSheet';
-import { Text } from '../components/T';
 import { useSongMenu } from '../components/useSongMenu';
 import { useLove } from '../data/love';
 import { useT } from '../i18n';
@@ -34,11 +34,11 @@ import { useFullClock } from '../player/fullClock';
 import { getLiveRate, useFxMode, useFxSpeed, useReverb } from '../player/fxEngine';
 import { playClock, usePlayerPick, useProgress } from '../player/PlayerProvider';
 import { blocksPicture } from '../theme/effects/blocks';
-import { PIXEL_FONT, useFontsReady } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import { BALLOON, BOAT, CART, DANCE, DISCO, STRIP } from './blockPlayersData';
 import { CartScene, DancersBox, DiscoScene } from './BlockScenes';
 import { LakeScene, SkyScene } from './BlockTrips';
+import { INK, Lettering, MAX_FONT, Px, useLook, useWords } from './lettering';
 
 const A = {
   disc: require('../../assets/players/disc.webp'),
@@ -68,18 +68,9 @@ export const ICON = {
   volume: require('../../assets/players/i-volume.webp'),
   mute: require('../../assets/players/i-mute.webp'),
 };
-const INK = '#FFF6E2';
-export const MAX_FONT = 1.15; // the boxes have a fixed place: letters may follow the phone's font size only this far
 const fmt = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 // ---- shared parts
-// pixel lettering with a hard shadow. The face has no Chinese, Japanese or Korean: Android writes those with its own
-export function Px({ size, color = INK, shadow = '#1C1420', style, ...rest }: React.ComponentProps<typeof Text> & { size: number; color?: string; shadow?: string }) {
-  const ready = useFontsReady();
-  const own: TextStyle = ready ? { fontFamily: PIXEL_FONT, fontSize: size, lineHeight: Math.round(size * 1.06) } : { fontSize: size * 0.76, lineHeight: Math.round(size * 1.06), fontWeight: '800' };
-  return <Text maxFontSizeMultiplier={MAX_FONT} {...rest} style={[own, { color, textShadowColor: shadow, textShadowOffset: { width: size / 13, height: size / 13 }, textShadowRadius: 0.1 }, style]} />;
-}
-
 // a block with a drawing on it: sinks when pressed, the drawing hops
 export function Key({ icon, size, label, onPress, on, dim, face = 'stone' }: { icon: number; size: number; label: string; onPress: () => void; on?: boolean; dim?: boolean; face?: 'stone' | 'grass' | 'dark' | 'neon' | 'pink' }) {
   const [down, setDown] = useState(false);
@@ -205,11 +196,14 @@ function useSung(k: Common) {
 }
 export function Sung({ k, style, size = 22 }: { k: Common; style: ViewStyle; size?: number }) {
   const line = useSung(k);
+  const L = useLook();
   if (!line) return null;
   return (
     <Pressable onPress={() => k.setBook(true)} accessibilityLabel={k.t('player.openLyrics')} style={[{ alignItems: 'center' }, style]}>
-      <Animated.View key={line} entering={FadeInUp.duration(220)} exiting={FadeOut.duration(140)} style={styles.sung}>
-        <Px size={size} numberOfLines={2} style={{ textAlign: 'center' }}>{line}</Px>
+      <Animated.View key={line} entering={L.enter ?? FadeInUp.duration(220)} exiting={FadeOut.duration(140)} style={[styles.sung, L.box]}>
+        {L.deco === 'planks' ? <Image source={A.planks} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: 0.8 }]} /> : null}
+        {L.deco === 'cloud' ? <><View style={[styles.puff, { left: '14%', width: '38%', top: -7 }]} /><View style={[styles.puff, { right: '12%', width: '46%', bottom: -7 }]} /></> : null}
+        <Px as="line" size={size} numberOfLines={2} style={{ textAlign: 'center' }}>{line}</Px>
       </Animated.View>
     </Pressable>
   );
@@ -273,9 +267,9 @@ export const TimeBar = React.memo(function TimeBar({ width, duration, onSeek, fi
         </View>
       </GestureDetector>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Px size={20}>{fmt(duration ? Math.min(now, duration) : now)}</Px>
+        <Px as="time" size={20}>{fmt(duration ? Math.min(now, duration) : now)}</Px>
         {mid ? <Px size={26} color="#9CFF5A" shadow="#143A08" style={{ marginTop: -28 }}>{mid}</Px> : null}
-        <Px size={20}>{fmt(duration)}</Px>
+        <Px as="time" size={20}>{fmt(duration)}</Px>
       </View>
     </View>
   );
@@ -321,15 +315,17 @@ export function Extras({ k, s, face }: { k: Common; s: number; face?: 'neon' }) 
 
 // the words of the song on the pages of an open book, over the player
 export function Book({ k, top, bottom }: { k: Common; top: number; bottom: number }) {
-  const lyrics = useMemo(() => <LyricsView status={k.lyr.status} lyrics={k.lyr.lyrics} onSeek={k.seekTo} scale={0.8} ink="#3A2416" fadeStops={[0.08, 0.88]} />, [k.lyr.status, k.lyr.lyrics, k.seekTo]);
+  const { page: P, font, words: size } = useLook();
+  const words = useWords(font, size, P?.glow);
+  const lyrics = useMemo(() => <LyricsView status={k.lyr.status} lyrics={k.lyr.lyrics} onSeek={k.seekTo} scale={0.8} ink={P?.ink ?? '#3A2416'} font={words} fadeStops={[0.08, 0.88]} />, [k.lyr.status, k.lyr.lyrics, k.seekTo, P, words]);
   if (!k.book) return null;
   return (
     <Animated.View entering={FadeInDown.duration(260)} exiting={FadeOut.duration(160)} style={{ position: 'absolute', left: 14, right: 14, top, bottom }}>
-      <View style={[{ flex: 1, backgroundColor: '#7A4A28', padding: 8 }, bevel(false, '#B07A48', '#3A200F')]}>
-        <View style={{ flex: 1, backgroundColor: '#F6E7C4', borderWidth: 3, borderColor: '#D8BF8C', paddingHorizontal: 16, paddingTop: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: 6, borderBottomWidth: 3, borderBottomColor: '#D8BF8C' }}>
-            <Px size={24} color="#5A3418" shadow="#F6E7C4" numberOfLines={1} style={{ flex: 1 }}>{k.title}</Px>
-            <Key icon={ICON.close} size={38} label={k.t('player.coverBack')} onPress={() => k.setBook(false)} />
+      <View style={[{ flex: 1, backgroundColor: P?.frame ?? '#7A4A28', padding: 8 }, bevel(false, P?.hi ?? '#B07A48', P?.lo ?? '#3A200F')]}>
+        <View style={{ flex: 1, backgroundColor: P?.page ?? '#F6E7C4', borderWidth: 3, borderColor: P?.edge ?? '#D8BF8C', paddingHorizontal: 16, paddingTop: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: 6, borderBottomWidth: 3, borderBottomColor: P?.edge ?? '#D8BF8C' }}>
+            <Px size={24} as={P ? 'title' : undefined} color="#5A3418" shadow="#F6E7C4" numberOfLines={1} style={{ flex: 1 }}>{k.title}</Px>
+            <Key face={P ? 'neon' : undefined} icon={ICON.close} size={38} label={k.t('player.coverBack')} onPress={() => k.setBook(false)} />
           </View>
           <View style={{ flex: 1 }}>{lyrics}</View>
         </View>
@@ -388,6 +384,7 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
   const scene = useMemo(() => ({ W, H, u, rail: railY, top, farTop, cartX, cartTop, inset }), [W, H, u, railY, top, farTop, cartX, cartTop, inset]);
 
   return (
+    <Lettering face="cart" lit={k.isPlaying}>
     <View style={{ flex: 1, backgroundColor: '#1D1A2A', overflow: 'hidden' }}>
       {k.active ? <StatusBar barStyle="light-content" /> : null}
       <CartScene at={scene} clock={clock} share={share} hop={hop} love={k.love} />
@@ -408,8 +405,8 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
         <View style={[{ maxWidth: W - 40, minWidth: S + 18, overflow: 'hidden', backgroundColor: '#7A4E2C' }, bevel(false, '#C08A54', '#3A200F')]}>
           <Image source={A.planks} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: 0.8 }]} />
           <View style={{ paddingHorizontal: 14, paddingVertical: 4, alignItems: 'center' }}>
-            <Px size={27} numberOfLines={1}>{k.title}</Px>
-            <Px size={19} color="#FFDFA6" numberOfLines={1}>{k.artist}</Px>
+            <Px as="title" size={27} numberOfLines={1}>{k.title}</Px>
+            <Px as="artist" size={19} numberOfLines={1}>{k.artist}</Px>
           </View>
         </View>
       </Animated.View>
@@ -425,6 +422,7 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
       <Book k={k} top={insets.top + 60} bottom={H - under + 8} />
       <QueueSheet visible={k.queueOpen} onClose={() => k.setQueueOpen(false)} />
     </View>
+    </Lettering>
   );
 }
 // how far the song is, 0..1; a jump (seek, another song) is walked through quickly. A piece of its own that draws nothing:
@@ -475,8 +473,8 @@ function Sign({ k, style, onEnd }: { k: Common; style?: ViewStyle; onEnd?: (h: n
       <View style={[{ maxWidth: '100%', minWidth: 170, overflow: 'hidden', backgroundColor: '#7A4E2C' }, bevel(false, '#C08A54', '#3A200F')]}>
         <Image source={A.planks} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: 0.8 }]} />
         <View style={{ paddingHorizontal: 14, paddingVertical: 4, alignItems: 'center' }}>
-          <Px size={27} numberOfLines={1}>{k.title}</Px>
-          <Px size={19} color="#FFDFA6" numberOfLines={1}>{k.artist}</Px>
+          <Px as="title" size={27} numberOfLines={1}>{k.title}</Px>
+          <Px as="artist" size={19} numberOfLines={1}>{k.artist}</Px>
         </View>
       </View>
     </View>
@@ -524,6 +522,7 @@ export function BoatNowPlaying({ onClose }: { onClose: () => void }) {
   }, [k.track.id, k.live]);
 
   return (
+    <Lettering face="boat" lit={k.isPlaying}>
     <View style={{ flex: 1, backgroundColor: '#1B2A48', overflow: 'hidden' }}>
       {k.active ? <StatusBar barStyle="light-content" /> : null}
       <LakeScene at={scene} clock={clock} share={share} hop={hop} fishAt={fishAt} love={k.love} cover={k.track.thumb} />
@@ -550,6 +549,7 @@ export function BoatNowPlaying({ onClose }: { onClose: () => void }) {
       <Book k={k} top={insets.top + 60} bottom={H - under + 8} />
       <QueueSheet visible={k.queueOpen} onClose={() => k.setQueueOpen(false)} />
     </View>
+    </Lettering>
   );
 }
 
@@ -579,6 +579,7 @@ export function BalloonNowPlaying({ onClose }: { onClose: () => void }) {
     hop.value = withSequence(withTiming(18, { duration: 420, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 1100, easing: Easing.inOut(Easing.quad) }));
   };
   return (
+    <Lettering face="balloon" lit={k.isPlaying}>
     <View style={{ flex: 1, backgroundColor: '#16264A', overflow: 'hidden' }}>
       {k.active ? <StatusBar barStyle="light-content" /> : null}
       <SkyScene at={scene} clock={clock} share={share} hop={hop} love={k.love} cover={k.track.thumb} />
@@ -599,6 +600,7 @@ export function BalloonNowPlaying({ onClose }: { onClose: () => void }) {
       <Book k={k} top={insets.top + 60} bottom={H - ctlTop + 6} />
       <QueueSheet visible={k.queueOpen} onClose={() => k.setQueueOpen(false)} />
     </View>
+    </Lettering>
   );
 }
 
@@ -629,6 +631,7 @@ export function DiscoNowPlaying({ onClose }: { onClose: () => void }) {
   const scene = useMemo(() => ({ W, H, z, ox, oy, D, discTop, feet, dw, dh }), [W, H, z, ox, oy, D, discTop, feet, dw, dh]);
 
   return (
+    <Lettering face="disco" lit={k.isPlaying}>
     <View style={{ flex: 1, backgroundColor: '#120C1C', overflow: 'hidden' }}>
       {k.active ? <StatusBar barStyle="light-content" /> : null}
       <DiscoScene at={scene} clock={clock} dim={dim} love={k.love} cover={k.track.thumb} />
@@ -640,8 +643,8 @@ export function DiscoNowPlaying({ onClose }: { onClose: () => void }) {
       <Pressable onPress={k.togglePlay} accessibilityLabel={k.t(k.isPlaying ? 'halo.pause' : 'halo.play')} style={{ position: 'absolute', left: (W - D) / 2, top: discTop, width: D, height: D }} />
       <View onLayout={(e) => setNameH(e.nativeEvent.layout.height)} pointerEvents="none" style={{ position: 'absolute', left: 18, right: 18, top: nameTop, alignItems: 'center' }}>
         <View style={styles.neon}>
-          <Px size={29} numberOfLines={1} shadow="#7A1E5A">{k.title}</Px>
-          <Px size={20} color="#8FE6FF" shadow="#143A5A" numberOfLines={1}>{k.artist}</Px>
+          <Px as="title" size={29} numberOfLines={1}>{k.title}</Px>
+          <Px as="artist" size={20} numberOfLines={1}>{k.artist}</Px>
         </View>
       </View>
       {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 22, right: 22, top: nameEnd + 11 }} />}
@@ -655,6 +658,7 @@ export function DiscoNowPlaying({ onClose }: { onClose: () => void }) {
       <Book k={k} top={insets.top + 60} bottom={H - ctlTop + 6} />
       <QueueSheet visible={k.queueOpen} onClose={() => k.setQueueOpen(false)} />
     </View>
+    </Lettering>
   );
 }
 
@@ -759,6 +763,7 @@ export function ChestNowPlaying({ onClose }: { onClose: () => void }) {
   const rows = Math.max(1, Math.min(4, Math.floor((panelH - 28 - 42 - big - 74 - 26) / cell)));
 
   return (
+    <Lettering face="chest" lit={k.isPlaying}>
     <View style={{ flex: 1, backgroundColor: '#1A1420', overflow: 'hidden' }}>
       {k.active ? <StatusBar barStyle="light-content" /> : null}
       <Image source={scene} resizeMode="cover" fadeDuration={0} style={[StyleSheet.absoluteFill, { width: W, height: H }]} />
@@ -794,8 +799,8 @@ export function ChestNowPlaying({ onClose }: { onClose: () => void }) {
           </CloseZone>
           {/* the name, as on an item's label */}
           <View style={[styles.label, { width: wide }]}>
-            <Px size={26} color="#8FF7F0" shadow="#123C3C" numberOfLines={1}>{k.title}</Px>
-            <Px size={19} color="#C7B8FF" shadow="#241A4A" numberOfLines={1}>{k.artist}</Px>
+            <Px as="title" size={26} numberOfLines={1}>{k.title}</Px>
+            <Px as="artist" size={19} numberOfLines={1}>{k.artist}</Px>
           </View>
           <Px size={20} color="#4A3A28" shadow="#E8DDC8" style={{ width: wide, marginBottom: 4 }}>{t('chest.next')}</Px>
           <Items size={cell} cols={COLS} rows={rows} empty={t('chest.empty')} />
@@ -817,6 +822,7 @@ export function ChestNowPlaying({ onClose }: { onClose: () => void }) {
       <Book k={k} top={insets.top + 54} bottom={H - heartTop + 8} />
       <QueueSheet visible={k.queueOpen} onClose={() => k.setQueueOpen(false)} />
     </View>
+    </Lettering>
   );
 }
 
@@ -824,6 +830,7 @@ export const styles = StyleSheet.create({
   head: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', justifyContent: 'space-between' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sung: { backgroundColor: 'rgba(16,10,22,0.72)', borderWidth: 2, borderColor: 'rgba(255,246,226,0.5)', paddingHorizontal: 12, paddingVertical: 3 },
+  puff: { position: 'absolute', height: 7, backgroundColor: '#FFFFFF' },
   knob: { position: 'absolute', left: 0, width: 16, height: 26, backgroundColor: INK, borderWidth: 3, borderColor: '#150E18' },
   neon: { maxWidth: '100%', alignItems: 'center', backgroundColor: 'rgba(24,12,36,0.74)', borderWidth: 3, borderColor: '#FF7AC8', paddingHorizontal: 16, paddingVertical: 4, outlineWidth: 5, outlineColor: 'rgba(255,90,180,0.28)', outlineStyle: 'solid' },
   label: { backgroundColor: '#180C26', borderWidth: 3, borderColor: '#5A34B0', paddingHorizontal: 10, paddingVertical: 4, marginVertical: 8 },

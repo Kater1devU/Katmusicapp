@@ -11,7 +11,7 @@ import { Canvas, FilterMode, ImageShader, MipmapMode, Rect, Shader, Skia, useIma
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { usePlain } from '../player/fullClock';
-import { useWebImage } from '../desktop/webImages';
+import { halfDoes, usePlayerHalf, useWebImage } from '../desktop/webImages';
 import { isGreyDots, markMissing } from './Cover';
 
 const EFFECT = Skia.RuntimeEffect.Make(`
@@ -90,6 +90,8 @@ type Size = { w: number; h: number };
 const SHARED_GPU = Platform.OS !== 'web';
 // The pictures are made for a phone (three pixels to a point). A computer has one or two, and shows them much smaller than
 // they are: read point by point they glitter and go in steps when they move slowly, so there they come in smaller sizes too
+// ... and may be unpacked at half their size (desktop/webImages.ts): stretched to the size they are drawn for
+export const FIT = SHARED_GPU ? ('none' as const) : ('fill' as const);
 export const FINE = SHARED_GPU ? undefined : { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 // Unpacking a big picture takes a tenth of a second or more: one at a time, with room for taps in between
 let queue: Promise<void> = Promise.resolve();
@@ -153,18 +155,20 @@ function usePhoneImage(source: number | string | null, onError?: () => void) {
   return { tex, size };
 }
 // the same on a computer, see desktop/webImages.ts
-function useComputerImage(source: number | string | null, onError?: () => void): ReturnType<typeof usePhoneImage> {
+function useComputerImage(source: number | string | null, onError?: () => void, scale?: number): ReturnType<typeof usePhoneImage> {
+  const player = usePlayerHalf();
   const { pic, tex } = useWebImage(source, (got) => {
     const dots = !!got && typeof source === 'string' && isGreyDots(got.w, got.h);
     if (dots) markMissing(source);
     if (dots || !got) onError?.();
     return dots;
-  });
+  }, scale ? halfDoes(scale) : player);
   const w = pic?.w ?? 0;
   const h = pic?.h ?? 0;
   return { tex, size: useMemo(() => (w ? { w, h } : null), [w, h]) };
 }
-export const useGpuImage = SHARED_GPU ? usePhoneImage : useComputerImage;
+// `scale`: points on screen to a pixel of the picture, where it is not a player's (that one is worked out)
+export const useGpuImage: (source: number | string | null, onError?: () => void, scale?: number) => ReturnType<typeof usePhoneImage> = SHARED_GPU ? usePhoneImage : useComputerImage;
 export type GpuImage = ReturnType<typeof usePhoneImage>;
 
 // a sprite inside somebody else's canvas; draws nothing until its pictures are there
@@ -181,15 +185,15 @@ export function SpriteRect({ sheet, motion, cols, frames, reach, cell, width, he
   return (
     <Rect x={0} y={0} width={width} height={height}>
       <Shader source={EFFECT} uniforms={uniforms}>
-        <ImageShader image={sheet.tex} fit="none" sampling={fine ? FINE : undefined} rect={{ x: 0, y: 0, width: sheet.size.w, height: sheet.size.h }} />
-        <ImageShader image={motion.tex} fit="none" rect={{ x: 0, y: 0, width: motion.size.w, height: motion.size.h }} />
+        <ImageShader image={sheet.tex} fit={FIT} sampling={fine ? FINE : undefined} rect={{ x: 0, y: 0, width: sheet.size.w, height: sheet.size.h }} />
+        <ImageShader image={motion.tex} fit={FIT} rect={{ x: 0, y: 0, width: motion.size.w, height: motion.size.h }} />
       </Shader>
     </Rect>
   );
 }
 
 function GpuSprite({ sheet, motion, width, height, ...p }: Props) {
-  const img = useGpuImage(sheet);
+  const img = useGpuImage(sheet, undefined, width / p.cell[0]);
   const mot = useGpuImage(motion);
   if (!img.size || !mot.size) return null;
   return (

@@ -8,7 +8,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, { useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { CARD_FRAMES, FX_SPRITES, LAYERED_CARDS, type FrameId } from '../data/frames';
 import type { LayeredCard } from '../data/frameLayers';
 import { SwayLayer, SwingPart } from './AvatarFrame';

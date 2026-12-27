@@ -10,7 +10,8 @@ import { hapticSnap } from '../components/haptics';
 import { desktop } from '../desktop/bridge';
 import { CloseZone, usePlayerTransition } from '../components/PlayerTransition';
 import { QueueSheet } from '../components/QueueSheet';
-import { Book, Buttons, CoverBox, Extras, Head, MAX_FONT, Px, ShareFeed, styles, Sung, TimeBar, useBlockPlayer } from './BlockPlayers';
+import { Book, Buttons, CoverBox, Extras, Head, ShareFeed, styles, Sung, TimeBar, useBlockPlayer } from './BlockPlayers';
+import { Lettering, MAX_FONT, Px, TUBE } from './lettering';
 import { RACE, ROOM } from './blockPlayersData';
 import { RaceScene, RoomScene } from './PhonkScenes';
 
@@ -59,6 +60,7 @@ export function RaceNowPlaying({ onClose }: { onClose: () => void }) {
   const lit = useAnimatedStyle(() => ({ opacity: burn.value }));
 
   return (
+    <Lettering face="race" lit={k.isPlaying}>
     <View style={{ flex: 1, backgroundColor: '#140A22', overflow: 'hidden' }}>
       {k.active ? <StatusBar barStyle="light-content" /> : null}
       <RaceScene at={scene} clock={clock} share={share} nitro={nitro} extra={extra} love={k.love} />
@@ -77,8 +79,8 @@ export function RaceNowPlaying({ onClose }: { onClose: () => void }) {
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, top: nameTop, alignItems: 'center' }}>
         <Animated.View style={[styles.neon, own.name, lit]}>
-          <Px size={28} numberOfLines={1} shadow="#8A1466">{k.title}</Px>
-          <Px size={19} color="#8FE6FF" shadow="#143A5A" numberOfLines={1}>{k.artist}</Px>
+          <Px as="title" size={28} numberOfLines={1}>{k.title}</Px>
+          <Px as="artist" size={19} numberOfLines={1}>{k.artist}</Px>
         </Animated.View>
       </View>
       {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 20, right: 20, top: nameEnd, height: Math.max(0, heads - nameEnd), justifyContent: 'center' }} />}
@@ -93,6 +95,7 @@ export function RaceNowPlaying({ onClose }: { onClose: () => void }) {
       <Book k={k} top={insets.top + 60} bottom={H - under + 8} />
       <QueueSheet visible={k.queueOpen} onClose={() => k.setQueueOpen(false)} />
     </View>
+    </Lettering>
   );
 }
 
@@ -119,6 +122,7 @@ export function ArcadeNowPlaying({ onClose }: { onClose: () => void }) {
     flash.value = withTiming(Math.floor(flash.value) + 1, { duration: 520, easing: Easing.inOut(Easing.quad) });
   };
   return (
+    <Lettering face="arcade" lit={k.isPlaying}>
     <View style={{ flex: 1, backgroundColor: '#0B0614', overflow: 'hidden' }}>
       {k.active ? <StatusBar barStyle="light-content" /> : null}
       <RoomScene at={scene} clock={clock} dim={dim} flash={flash} love={k.love} cover={k.track.thumb} />
@@ -133,9 +137,9 @@ export function ArcadeNowPlaying({ onClose }: { onClose: () => void }) {
         style={{ position: 'absolute', left: ox + tx * z, top: oy + ty * z, width: (tx2 - tx) * z, height: (ty2 - ty) * z }}
       />
       <View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, top: oy + ROOM.frame * z + 8, alignItems: 'center' }}>
-        <View style={[styles.neon, own.name]}>
-          <Px size={27} numberOfLines={1} shadow="#7A1E5A">{k.title}</Px>
-          <Px size={18} color="#8FE6FF" shadow="#143A5A" numberOfLines={1}>{k.artist}</Px>
+        <View style={[styles.neon, own.name, TUBE]}>
+          <Px as="title" size={27} numberOfLines={1}>{k.title}</Px>
+          <Px as="artist" size={18} numberOfLines={1}>{k.artist}</Px>
         </View>
       </View>
       {k.book ? null : <Sung k={k} style={{ position: 'absolute', left: 22, right: 22, bottom: H - ctl + 8 }} />}
@@ -149,6 +153,7 @@ export function ArcadeNowPlaying({ onClose }: { onClose: () => void }) {
       <Book k={k} top={insets.top + 60} bottom={H - ctl + 6} />
       <QueueSheet visible={k.queueOpen} onClose={() => k.setQueueOpen(false)} />
     </View>
+    </Lettering>
   );
 }
 

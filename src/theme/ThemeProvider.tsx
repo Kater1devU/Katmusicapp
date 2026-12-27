@@ -9,6 +9,7 @@ import { defaultTheme } from './defaultTheme';
 import { AmbientPresetId, PRESETS, ThemePresetId } from './presets';
 import { CoverTint, useCoverTint } from './coverTint';
 import type { BlocksScene } from './types';
+import { LITE } from '../data/lite';
 import { BLOCKS_ACCENT, blocksScene } from './effects/blocks';
 import { kvGet, kvSet } from '../data/db';
 import { desktop } from '../desktop/bridge';
@@ -95,6 +96,18 @@ function withCover(t: Theme, tint: CoverTint | null): Theme {
   const colors = { ...t.colors, ...tint, accentText: tint.accent ?? t.colors.accent, surface: media ? tint.card : tint.surface };
   return { ...t, colors, background: { ...t.background, color: tint.bg } };
 }
+
+// Light mode (data/lite.ts): a plain dark page, flat cards and the simplest player, whatever the user has picked
+const plain = (t: Theme): Theme =>
+  derive({
+    ...t,
+    style: 'haze',
+    preset: 'dark',
+    followSystem: false,
+    background: { ...t.background, type: 'preset', uri: '' },
+    effects: { ...t.effects, ambient: Object.fromEntries(Object.keys(t.effects.ambient).map((k) => [k, false])) as Theme['effects']['ambient'] },
+    player: { ...t.player, look: 'minimal' },
+  });
 
 // Bộ màu ứng với chế độ sáng/tối của điện thoại
 export const systemPreset = (scheme: string | null | undefined): ThemePresetId => (scheme === 'light' ? 'light' : 'dark');
@@ -353,7 +366,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   noteOrientation(landscape); // ghi lúc vừa xoay → các màn trượt vào chỗ (rotateEnter.ts)
   // Người dùng mới (theo hệ thống): mở app lên đã đúng sáng/tối của điện thoại
   // New users: Trending starts on the phone's country (if it has a chart), otherwise Global
-  const [theme, setThemeState] = useState<Theme>(() =>
+  const [saved, setThemeState] = useState<Theme>(() =>
     derive({ ...defaultTheme, preset: systemPreset(Appearance.getColorScheme()), home: { ...defaultTheme.home, trendingRegion: deviceTrendingRegion() } })
   );
   const [ready, setReady] = useState(false);
@@ -396,6 +409,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const theme = useMemo(() => (LITE ? plain(saved) : saved), [saved]);
+
   // "Theo hệ thống": điện thoại đổi sáng/tối (kể cả lúc app đang mở) thì đổi Light/Dark theo
   const scheme = useColorScheme();
   useEffect(() => {
@@ -419,10 +434,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const id = setTimeout(() => {
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(theme)).catch(() => {});
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved)).catch(() => {});
     }, 300);
     return () => clearTimeout(id);
-  }, [theme, ready]);
+  }, [saved, ready]);
 
 
   // A new cover colour on every song change used to rebuild the theme even when the theme does not use it (Pop and
@@ -571,7 +586,8 @@ export function SceneScope({ scene, children }: { scene: BlocksScene; children: 
     () =>
       ctx && {
         ...ctx,
-        theme: derive({
+        // light mode: the plain page here too
+        theme: LITE ? ctx.theme : derive({
           ...ctx.theme,
           style: 'glass',
           preset: 'blocks',

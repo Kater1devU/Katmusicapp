@@ -11,7 +11,8 @@
 // Backgrounds the user picks (··· → Player background): the cover's colours, Dot, Material, Pop, black, white.
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Image, Pressable, StatusBar, StyleSheet, View } from 'react-native';
-import Animated, { Easing, interpolate, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { scheduleOnRN } from 'react-native-worklets';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';

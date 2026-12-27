@@ -6,7 +6,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GestureResponderEvent, LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/T';
-import Animated, { SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, { SharedValue, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { useReducedMotion } from '../../motion';
 import Matter from 'matter-js';
 import { hapticTick } from '../../components/haptics';
 import { log as appLog } from '../../data/applog';

@@ -77,6 +77,7 @@ import { wakeTimers } from './src/components/jsTimers';
 import { MotionCache, setSliding } from './src/nav/motion';
 import { AppBackground, PageBackdrop } from './src/components/AppBackground';
 import { AmbientEffect } from './src/components/AmbientLayer';
+import { LITE } from './src/data/lite';
 import { musicSupported, ytmusic } from './src/music/lazy';
 import { ThemeTransition } from './src/theme/ThemeTransition';
 import { Intro } from './src/components/Intro';
@@ -754,6 +755,7 @@ function Root() {
       startTransition(() => setPreTab(id));
       timer = setTimeout(() => ric(step), 1000);
     };
+    if (LITE) return; // each page is built when it is asked for
     timer = setTimeout(() => ric(step), 4000);
     return () => {
       off = true;
@@ -765,14 +767,14 @@ function Root() {
 
   // Test glass "see-through dock" (Android 12+, glass/blurTarget.ts): the background and the pages go inside one blur
   // target, and the dock and mini player outside it blur what is behind them. Off (the default) = the tree is as before
-  const seeDock = Platform.OS === 'android' && Number(Platform.Version) >= 31 && (glassEngine.dockBlur || theme.style === 'haze'); // Haze: its dock blurs what is behind it
+  const seeDock = Platform.OS === 'android' && Number(Platform.Version) >= 31 && !LITE && (glassEngine.dockBlur || theme.style === 'haze'); // Haze: its dock blurs what is behind it
   const blurRef = useRef<React.ComponentRef<typeof View>>(null);
   const bgEl = (
     <>
       {/* Nền chung: màu của bộ màu, ảnh/GIF hoặc video người dùng chọn */}
       <AppBackground />
       {/* Hiệu ứng nền (tuyết, lá, cá, hạt cà phê): chạy liên tục sau mọi trang, chỉ dừng khi mở Player */}
-      {perf.ambient && <RestingAmbient />}
+      {perf.ambient && !LITE && <RestingAmbient />}
     </>
   );
   const contentEl = (

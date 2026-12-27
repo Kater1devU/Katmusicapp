@@ -4,7 +4,8 @@
 import React, { useEffect, useRef } from 'react';
 import { type StyleProp, type TextStyle } from 'react-native';
 import { AText } from './T';
-import { Easing, useReducedMotion, withTiming } from 'react-native-reanimated';
+import { Easing, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 
 const rise = () => {
   'worklet';

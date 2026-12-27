@@ -26,6 +26,7 @@ import { Cover, SmartImage } from '../components/Cover';
 import { CloseZone, usePlayerTransition, RestingPlayer } from '../components/PlayerTransition';
 import { Slider } from '../components/Slider';
 import { LyricsView } from '../components/LyricsView';
+import { OWN, useWords } from './lettering';
 import { useLyrics } from '../music/lyrics';
 import { audio, musicSupported } from '../music/lazy';
 import { QueueSheet, useQueueOpen } from '../components/QueueSheet';
@@ -45,6 +46,7 @@ import { VectorIcon, type VectorOp } from '../components/VectorIcon';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useScreenSize } from '../components/ScreenSize';
 import { crumb, log } from '../data/applog';
+import { LITE } from '../data/lite';
 import { VinylPlayer } from './VinylPlayer';
 import { HaloNowPlaying } from './HaloPlayer';
 import { BeachNowPlaying } from './BeachPlayer';
@@ -542,7 +544,7 @@ export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
     setPicking(false);
   };
   const hold = useLongPressGesture({
-    enabled: !picking && stage.active && !stage.moving && !queueOpen && !sheetOpen,
+    enabled: !LITE && !picking && stage.active && !stage.moving && !queueOpen && !sheetOpen,
     minDuration: 450,
     maxDistance: 12,
     onActivate: () => {
@@ -709,7 +711,8 @@ function VinylNowPlaying({ onClose }: { onClose: () => void }) {
   }, [prev]);
 
   // Các phần dựng sẵn bằng useMemo: chỉ dựng lại khi chính nó đổi
-  const lyricsNode = useMemo(() => <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} fadeStops={[0.3, 0.6]} />, [lyr.status, lyr.lyrics, seekTo]);
+  const words = useWords(OWN.vinyl.font, OWN.vinyl.words);
+  const lyricsNode = useMemo(() => <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} font={words} fadeStops={[0.3, 0.6]} />, [lyr.status, lyr.lyrics, seekTo, words]);
   const volume = useMemo(() => <VolumeBar vertical />, []);
   const likeNode = useMemo(
     () => (

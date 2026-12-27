@@ -6,7 +6,8 @@ import React, { useEffect } from 'react';
 import { Pressable, StyleProp, StyleSheet, TextStyle, useColorScheme, View, ViewStyle } from 'react-native';
 import { Text } from '../../components/T';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../../motion';
 import { CONDENSED_FONT, DISPLAY_FONT, fontsLoaded } from '../../theme/fonts';
 
 export const OB = { bg: '#A98BF5', ink: '#111111', acc: '#D4F25A', paper: '#FFFFFF' };

@@ -6,7 +6,8 @@
 //  - children = the options of the style in use. They stay mounted while another style is looked at, only hidden
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { interpolate, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { useReducedMotion } from '../motion';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Text } from './T';
 import { Tap } from './Tap';
