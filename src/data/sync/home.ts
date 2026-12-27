@@ -4,6 +4,6 @@
 // Hai thứ này được làm ra để nằm trong app. KHÔNG BAO GIỜ điền khoá secret (sb_secret_...) vào đây.
 // Để trống thì app vẫn chạy, chỉ là sẽ hỏi địa chỉ khi người dùng muốn đồng bộ.
 export const HOME = {
-  url: 'https://supabase.com/dashboard/project/htynxwfzgncuolnrrcud',
+  url: 'https://htynxwfzgncuolnrrcud.supabase.co',
   key: 'sb_publishable_dFUz1LDS7l_UzMGuqTSflw_HT2S_CYJ',
 };
