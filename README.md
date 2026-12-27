@@ -144,8 +144,6 @@ App viết bằng Expo và React Native. Bản Windows là bản web của cùng
 Kat là dự án cá nhân, không liên quan tới YouTube, Google, Spotify hay SoundCloud. App lấy nhạc từ YouTube Music theo cách không chính thức nên có thể ngừng chạy bất cứ lúc nào. Chỉ dùng cho mục đích cá nhân, không mua bán.
 
 ## Ghi công
-
-- Phát triển từ [ZYX](https://github.com/henrywizzrd/zyx) của Henry Wizzrd, giấy phép MIT
 - Lời bài hát: [LRCLIB](https://lrclib.net) và SimpMusic
 - Thời tiết: [Open-Meteo](https://open-meteo.com)
 
