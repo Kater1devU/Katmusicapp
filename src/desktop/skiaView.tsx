@@ -9,8 +9,44 @@ import { DrawFor } from './drawFor';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { JsiSkSurface } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkSurface') as { JsiSkSurface: any };
 const { SkiaViewNativeId } = require('@shopify/react-native-skia/lib/module/views/SkiaViewNativeId') as { SkiaViewNativeId: { current: number } };
+const { JsiSkPictureRecorder } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkPictureRecorder') as { JsiSkPictureRecorder: any };
+const { JsiSkCanvas } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkCanvas') as { JsiSkCanvas: any };
+const { startFrame, endFrame } = require('./skiaHost') as { startFrame: () => unknown; endFrame: (outer: unknown) => { dispose(): void }[] };
 const kit = () => (globalThis as any).CanvasKit;
-type Picture = { ref: unknown };
+// Who frees what (see skiaHost.js). The app's own drawings (a useDerivedValue that records a picture, always with its size)
+// make paints and shaders for that one picture: freed as soon as it is finished, with the recorder, which takes the most
+// room. The library puts these pictures into the picture of the whole canvas; one that the next frame of that canvas no
+// longer shows has been replaced, and is freed then.
+type Recorder = { sized: boolean; outer: any; dispose(): void };
+let shownHere: Picture[] | null = null;
+{
+  const R = JsiSkPictureRecorder.prototype;
+  const begin = R.beginRecording;
+  const finish = R.finishRecordingAsPicture;
+  R.beginRecording = function (this: Recorder, size?: unknown) {
+    this.sized = !!size;
+    if (this.sized) this.outer = startFrame();
+    else shownHere = [];
+    return begin.call(this, size);
+  };
+  R.finishRecordingAsPicture = function (this: Recorder) {
+    const made = this.sized ? endFrame(this.outer) : [];
+    const picture: Picture = finish.call(this);
+    if (this.sized) picture.own = true;
+    else picture.parts = shownHere ?? [];
+    if (!this.sized) shownHere = null;
+    for (const m of made) m.dispose();
+    this.dispose();
+    return picture;
+  };
+  const C = JsiSkCanvas.prototype;
+  const draw = C.drawPicture;
+  C.drawPicture = function (p: Picture) {
+    if (p.own) shownHere?.push(p);
+    return draw.call(this, p);
+  };
+}
+type Picture = { ref: unknown; dispose(): void; own?: boolean; parts?: Picture[] };
 type Box = { x: number; y: number; width: number; height: number };
 
 type Gpu = { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; handle: number; gr: any; lost: boolean; onLost: (() => void) | null; knows: Set<string> };
@@ -72,6 +108,7 @@ class Painter {
   private surface: any = null;
   private pd = 1;
   private again: ReturnType<typeof setTimeout> | null = null;
+  private tries = 0;
   constructor(
     private host: HTMLElement,
     private what: string,
@@ -81,18 +118,24 @@ class Painter {
   }
   private start() {
     const g = takeGpu(this.what);
-    if (!g) return;
+    if (!g) return this.later(Math.min(8000, 500 * 2 ** this.tries++)); // none to be had now: asks again, or it stays black
+    this.tries = 0;
     this.gpu = g;
     g.onLost = () => {
       // the graphics card was taken away (another program, sleep): a new connection a little later
       this.stop();
-      this.again = setTimeout(() => {
-        this.start();
-        this.redraw();
-      }, 300);
+      this.later(300);
     };
     this.host.appendChild(g.canvas);
     this.resize();
+  }
+  private later(ms: number) {
+    if (this.again) clearTimeout(this.again);
+    this.again = setTimeout(() => {
+      this.again = null;
+      this.start();
+      this.redraw();
+    }, ms);
   }
   private stop() {
     this.surface?.ref.delete();
@@ -196,7 +239,9 @@ export const SkiaPictureView = (props: Props) => {
     const box = () => host.current!.getBoundingClientRect();
     api.current = {
       setPicture: (p: Picture) => {
+        const old = shown.current?.parts;
         shown.current = p;
+        if (old && p.parts) for (const q of old) if (!p.parts.includes(q)) q.dispose();
         redraw();
       },
       getSize: () => ({ width: host.current?.clientWidth ?? 0, height: host.current?.clientHeight ?? 0 }),

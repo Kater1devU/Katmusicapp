@@ -24,6 +24,20 @@ if (desktop) {
   }) as typeof fetch;
 }
 
+// The drawing code can stop for good (its memory full, a fault in it): every picture goes black and the next tap empties the
+// window. The page is loaded again then, which takes a second or two; not over and over, should that not help
+if (desktop) {
+  const again = (e: unknown) => {
+    if (!/Aborted\(|memory access out of bounds|Cannot enlarge memory|table index is out of bounds/.test(String((e as Error)?.message ?? e))) return;
+    const last = Number(sessionStorage.getItem('kat.again') ?? 0);
+    if (Date.now() - last < 60000) return;
+    sessionStorage.setItem('kat.again', String(Date.now()));
+    location.reload();
+  };
+  window.addEventListener('error', (e) => again(e.error ?? e.message));
+  window.addEventListener('unhandledrejection', (e) => again(e.reason));
+}
+
 // Windows' "show animations" switch, off on many computers set up for games, would stop every animation of the app
 if (desktop) {
   const ask = window.matchMedia.bind(window);

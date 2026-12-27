@@ -21,6 +21,7 @@ else if (app.isPackaged) {
     app.setPath('userData', beside);
   } catch {}
 }
+app.disableDomainBlockingFor3DAPIs(); // the graphics driver restarted: the page may use it again, instead of staying black
 app.setAppUserModelId('com.kat.music.desktop'); // the name on Windows' own media controls
 if (!app.requestSingleInstanceLock()) app.quit();
 

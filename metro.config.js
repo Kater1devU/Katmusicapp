@@ -13,6 +13,8 @@ const before = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, name, platform) => {
   // the drawing library's own canvas starts from nothing each time; ours keeps what it has prepared
   if (platform === 'web' && /\/SkiaPictureView(\.web)?$/.test(name) && /react-native-skia/.test(context.originModulePath)) return { type: 'sourceFile', filePath: path.join(__dirname, 'src/desktop/skiaView.tsx') };
+  // its objects are never freed there: ours are
+  if (platform === 'web' && name === './Host' && /react-native-skia[\\/].*[\\/]skia[\\/]web[\\/]/.test(context.originModulePath)) return { type: 'sourceFile', filePath: path.join(__dirname, 'src/desktop/skiaHost.js') };
   if (platform === 'web' && ON_DESKTOP[name]) return { type: 'sourceFile', filePath: ON_DESKTOP[name] };
   return (before ?? context.resolveRequest)(context, name, platform);
 };
