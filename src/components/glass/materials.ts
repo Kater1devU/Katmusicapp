@@ -51,6 +51,9 @@ export const LENS: Record<LensMaterial, LensLook> = {
   thin: { strength: 8, bezel: 8, chroma: 0, frost: 0.5, tintDark: 'rgba(255,255,255,0.04)', tintLight: 'rgba(255,255,255,0.16)', rim: 'hair', mag: 1 },
 };
 
+// a look by its name; a name that is none (an old theme, a wrong button) gets the usual one instead of a crash
+export const lensOf = (m: unknown): LensLook => LENS[m as LensMaterial] ?? LENS.ios;
+
 export const isLens = (m: GlassMaterial | undefined): m is LensMaterial => !!m && m !== 'neon' && m !== 'liquid' && m !== 'all';
 
 // Saved themes from before 05/12: Glow (stored as 'clear') → glow, Frosted ('frost', and the even older 'matte'/'smoke') → frosted

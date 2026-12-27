@@ -13,6 +13,8 @@ const PIC: Record<string, number> = {
   cart: require('../../assets/looks/cart.webp'),
   boat: require('../../assets/looks/boat.webp'),
   balloon: require('../../assets/looks/balloon.webp'),
+  race: require('../../assets/looks/race.webp'),
+  arcade: require('../../assets/looks/arcade.webp'),
   disco: require('../../assets/looks/disco.webp'),
   chest: require('../../assets/looks/chest.webp'),
   frame: require('../../assets/looks/frame.webp'),

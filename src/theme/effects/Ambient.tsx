@@ -44,6 +44,7 @@ import { MotionSprite } from '../../components/MotionSprite';
 import { useFullClock } from '../../player/fullClock';
 import { ACTOR_FRAMES, LEAVES, SCENE_DATA, WATER } from './blocksScenes';
 import { BLOCKS_NIGHT_BASE, BLOCKS_PARTS, blocksLayout, blocksPicture, blocksScene, type BlocksSceneId, FIRE_COLORS, fireLevel, IH, IW } from './blocks';
+import { isPhonk, PhonkActors, PhonkLights } from './PhonkFx';
 import { SeasonAir, SeasonDecor } from './Season';
 import { useSeason } from '../../data/seasons';
 import { smokeUniformColors } from '../smokeTones';
@@ -126,9 +127,12 @@ export function ThemeScene() {
 function BlocksStill() {
   const { theme } = useTheme();
   const love = !!useLove();
+  const { width, height } = useScreenSize();
+  const { image } = blocksLayout(width, height, false);
+  const wide = image.h > height * 1.1; // a computer's window: see blocksLayout
   return (
     <>
-      <Image pointerEvents="none" source={blocksPicture(theme.effects, love)} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />
+      <Image pointerEvents="none" source={blocksPicture(theme.effects, love)} resizeMode={wide ? 'stretch' : 'cover'} style={wide ? { position: 'absolute', left: image.x, top: image.y, width: image.w, height: image.h } : [StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />
       <SeasonDecor />
     </>
   );
@@ -297,14 +301,28 @@ const FX: Record<Exclude<BlocksSceneId, 'cabin'>, { n: number; colors: string[] 
   cave: { n: 26, colors: ['#D9A8FF', '#B57CFF', '#7FF5F0'] },
   snow: { n: 70, colors: ['#FFFFFF', '#E6F0FF'] },
   sakura: { n: 34, colors: ['#FFB7D5', '#FF8FBF', '#FFD9E8'] },
+  drift: { n: 34, colors: ['#D9B8FF', '#9FE4FF'] }, // rain
+  driftred: { n: 34, colors: ['#FFC9C4', '#FFE9E2'] },
+  gaming: { n: 16, colors: ['#FF7AD0', '#7FE8FF', '#B79CFF'] },
 };
 function BlocksSceneFx({ scene }: { scene: Exclude<BlocksSceneId, 'cabin'> }) {
   const love = !!useLove();
+  if (isPhonk(scene)) return <PhonkSceneFx scene={scene} love={love} />;
   return (
     <>
       {scene === 'sakura' && LEAVES.map((l, i) => <SceneLeaves key={i} leaf={l} i={i} />)}
       <SceneActor scene={scene} love={love} />
       <SceneParticles scene={scene} love={love} />
+    </>
+  );
+}
+function PhonkSceneFx({ scene, love }: { scene: 'drift' | 'driftred' | 'gaming'; love: boolean }) {
+  const full = useSceneClock();
+  const slow = useAmbientClock(true);
+  return (
+    <>
+      <PhonkActors scene={scene} love={love} clock={full} />
+      <PhonkLights scene={scene} clock={slow} />
     </>
   );
 }
@@ -439,6 +457,16 @@ function SceneFlakes({ scene }: { scene: Exclude<BlocksSceneId, 'cabin'> }) {
         const flip = Math.abs(Math.sin(t * (2 + r2 * 2) + i)); // a petal turning over: thin, then wide
         paint.setAlphaf(0.9);
         canvas.drawRect(Skia.XYWHRect(x, k * (height + 20) - 10, Math.max(u, s * flip), s * 0.7), paint);
+      } else if (scene === 'drift' || scene === 'driftred') {
+        // rain: thin streaks, near ones longer and faster
+        const k = (t * (0.75 + 0.5 * r2) + r1) % 1;
+        const len = (9 + 13 * r2) * u;
+        const y = k * (height + 60) - 30;
+        paint.setAlphaf(0.14 + 0.2 * r2);
+        canvas.save();
+        canvas.rotate(6, ((r3 * 1.7) % 1) * width * 1.1, y);
+        canvas.drawRect(Skia.XYWHRect(((r3 * 1.7) % 1) * width * 1.1 - k * 26 * u, y, 1.2 * u, len), paint);
+        canvas.restore();
       } else {
         // the cave: points of light rising slowly from the lower half, pulsing
         const k = (t * (0.02 + 0.02 * r2) + r1) % 1;

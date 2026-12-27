@@ -10,17 +10,24 @@ export const BLOCKS_SCENES = {
   cave: require('../../../assets/blocks/scene-cave.webp'),
   snow: require('../../../assets/blocks/scene-snow.webp'),
   sakura: require('../../../assets/blocks/scene-sakura.webp'),
+  // phonk: a neon street with our car (violet; red and black) and a player's room
+  drift: require('../../../assets/blocks/scene-drift.webp'),
+  driftred: require('../../../assets/blocks/scene-driftred.webp'),
+  gaming: require('../../../assets/blocks/scene-gaming.webp'),
 };
 // with "Days together" on, she is in the picture too
 export const BLOCKS_SCENES_LOVE = {
   cave: require('../../../assets/blocks/scene-cave-love.webp'),
   snow: require('../../../assets/blocks/scene-snow-love.webp'),
   sakura: require('../../../assets/blocks/scene-sakura-love.webp'),
+  drift: require('../../../assets/blocks/scene-drift-love.webp'),
+  driftred: require('../../../assets/blocks/scene-driftred-love.webp'),
+  gaming: require('../../../assets/blocks/scene-gaming-love.webp'),
 };
 export type BlocksSceneId = 'cabin' | keyof typeof BLOCKS_SCENES;
 export function blocksScene(effects: { blocksScene?: string } | undefined): BlocksSceneId {
   const s = effects?.blocksScene;
-  return s === 'cave' || s === 'snow' || s === 'sakura' ? s : 'cabin';
+  return s && s in BLOCKS_SCENES ? (s as BlocksSceneId) : 'cabin';
 }
 export function blocksPicture(effects: { blocksScene?: string; blocksSunset?: boolean } | undefined, love = false): number {
   const s = blocksScene(effects);
@@ -33,6 +40,9 @@ export const BLOCKS_ACCENT: Record<BlocksSceneId, { accent: string; onAccent: st
   cave: { accent: '#C79BFF', onAccent: '#1E0B33' },
   snow: { accent: '#9FD8FF', onAccent: '#0B1E33' },
   sakura: { accent: '#FF9CC6', onAccent: '#3A0A20' },
+  drift: { accent: '#FF5FCB', onAccent: '#36042A' },
+  driftred: { accent: '#FF5B4F', onAccent: '#360604' },
+  gaming: { accent: '#B98CFF', onAccent: '#1C0838' },
 };
 // Night scene in layers: the picture without the moving parts, then each part (box in picture pixels, pivot as 0..1).
 // ids: 1 the person's head, 2 the dog's head, 3 the dog's tail, 4 the cat, 5 the cat's tail
@@ -52,7 +62,10 @@ export const IH = 2340;
 export function blocksLayout(w: number, h: number, sunset: boolean) {
   'worklet';
   const s = Math.max(w / IW, h / IH);
-  const image = { x: (w - IW * s) / 2, y: (h - IH * s) / 2, w: IW * s, h: IH * s };
+  // a wide window shows only a part of the tall picture: the lower one, where the people are, not the middle
+  const over = IH * s - h;
+  const low = 0.5 + 0.24 * Math.min(1, Math.max(0, (over / h - 0.1) / 0.5));
+  const image = { x: (w - IW * s) / 2, y: -over * low, w: IW * s, h: IH * s };
   const at = (u: number, v: number) => ({ x: image.x + u * image.w, y: image.y + v * image.h });
   return {
     image,

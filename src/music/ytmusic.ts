@@ -585,6 +585,32 @@ export async function getChartShelves(country = 'VN'): Promise<Shelf[]> {
   return toShelves(res?.contents_memo?.get('MusicCarouselShelf'));
 }
 
+// The official weekly chart of a country: the playlist "Top 100 Songs <country>" that YouTube Charts publishes. The Charts page
+// above answers some devices with a notice instead of charts, so the phone and the computer showed different lists; this
+// playlist is the same for everybody. names: how the title may call the country. (Way of finding it: zyx, trending-sync)
+function deep(node: any, key: string, out: any[] = []): any[] {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) for (const x of node) deep(x, key, out);
+  else for (const k of Object.keys(node)) k === key ? out.push(node[k]) : deep(node[k], key, out);
+  return out;
+}
+export async function findChart(names: string[]): Promise<{ id: string; title: string } | null> {
+  const yt = await getBrowseSession();
+  const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  for (const name of names) {
+    const res: any = await yt.actions.execute('/search', { query: `Top 100 Songs ${name}`, client: 'YTMUSIC' });
+    const data = res?.data ?? res;
+    for (const it of [...deep(data, 'musicCardShelfRenderer'), ...deep(data, 'musicResponsiveListItemRenderer')]) {
+      const cols = (it?.flexColumns ?? []).map((c: any) => txt(c?.musicResponsiveListItemFlexColumnRenderer?.text));
+      const title = txt(it?.title) || cols[0] || '';
+      const by = txt(it?.subtitle) || cols[1] || '';
+      const id: string = it?.navigationEndpoint?.browseEndpoint?.browseId ?? it?.title?.runs?.[0]?.navigationEndpoint?.browseEndpoint?.browseId ?? deep(it?.flexColumns?.[0], 'browseEndpoint')[0]?.browseId ?? '';
+      if (id.startsWith('VL') && /youtube charts/i.test(by) && names.some((n) => plain(title) === plain(`Top 100 Songs ${n}`))) return { id: id.slice(2), title };
+    }
+  }
+  return null;
+}
+
 // ---------- Thể loại & tâm trạng (Moods & genres của YouTube Music) ----------
 export interface Genre {
   title: string;

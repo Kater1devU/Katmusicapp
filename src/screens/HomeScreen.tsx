@@ -14,7 +14,7 @@ import { dotSunk } from '../components/kit/pill';
 import { Tap } from '../components/Tap';
 import { WrapPill } from '../components/WrapPill';
 import { LoveCard } from '../components/LoveCard';
-import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, once, useRemote } from '../data/homeData';
+import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, once, trendingKey, useRemote } from '../data/homeData';
 import { HomeBento } from '../components/HomeBento';
 import { MomentsSection } from '../components/MomentsSection';
 import { EditHome } from '../components/HomeMini';
@@ -636,7 +636,7 @@ function Trending() {
   const { push } = useNav();
   const range = theme.home.trendingRange;
   const region = theme.home.trendingRegion;
-  const key = `trending:${region}:${range}`;
+  const key = trendingKey(region, range);
   const r = useRemote(key, () => once(key, () => loadTrending(range, region)), true, 6 * 60 * 60 * 1000);
   const data = r.data;
   const chartTitle = data ? data.title || t(range === 'month' ? 'home.topMonthSongs' : range === 'year' ? 'home.topYearSongs' : 'home.topWeekSongs') : '';

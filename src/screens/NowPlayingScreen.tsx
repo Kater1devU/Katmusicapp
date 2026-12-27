@@ -52,6 +52,7 @@ import { FrameNowPlaying } from './FramePlayer';
 import { MinimalNowPlaying } from './MinimalPlayer';
 import { FireplaceNowPlaying } from './FireplacePlayer';
 import { BalloonNowPlaying, BoatNowPlaying, CartNowPlaying, ChestNowPlaying, DiscoNowPlaying } from './BlockPlayers';
+import { ArcadeNowPlaying, RaceNowPlaying } from './PhonkPlayers';
 import { LOOK_NAME, PLAYER_LOOKS, lookOf, turns } from '../player/looks';
 import { keepUpright, letTurn } from '../nav/upright';
 import type { PlayerLook } from '../theme/types';
@@ -301,7 +302,7 @@ const PICK_SPRING = { duration: 420, dampingRatio: 0.86 };
 // next card), so two looks side by side each get their own ink.
 function setInk(theme: PlayerTheme & { colors: { glassTint: string } }, look: Look, tint: ReturnType<typeof useCoverTint>) {
   // vinyl and beach are always dark scenes with white ink, whatever the style
-  const scene = look === 'vinyl' || look === 'beach' || look === 'fireplace' || look === 'frame' || look === 'minimal' || look === 'cart' || look === 'disco' || look === 'chest' || look === 'boat' || look === 'balloon';
+  const scene = look === 'vinyl' || look === 'beach' || look === 'fireplace' || look === 'frame' || look === 'minimal' || look === 'cart' || look === 'disco' || look === 'chest' || look === 'boat' || look === 'balloon' || look === 'race' || look === 'arcade';
   const th = { ...theme, player: { ...theme.player, look: scene ? 'vinyl' : look } };
   POP = theme.style === 'pop' && !scene;
   POP_DARK = POP && (tint ? tint.pop.dark : theme.colors.glassTint === 'dark');
@@ -336,6 +337,10 @@ const LookBody = React.memo(function LookBody({ look, onClose }: { look: Look; o
           <BoatNowPlaying onClose={onClose} />
         ) : look === 'balloon' ? (
           <BalloonNowPlaying onClose={onClose} />
+        ) : look === 'race' ? (
+          <RaceNowPlaying onClose={onClose} />
+        ) : look === 'arcade' ? (
+          <ArcadeNowPlaying onClose={onClose} />
         ) : look === 'frame' ? (
           <FrameNowPlaying
             onClose={onClose}

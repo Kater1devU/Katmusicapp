@@ -21,7 +21,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { EASE_OUT } from '../theme/motion';
 import { popMode } from '../theme/pop';
 import { cacheGet, getPlaylists, getRecent, getTopArtists } from '../data/db';
-import { artistRefKey, type ArtistRef, type TrendingData } from '../data/homeData';
+import { trendingKey, artistRefKey, type ArtistRef, type TrendingData } from '../data/homeData';
 import { defaultTheme } from '../theme/defaultTheme';
 import type { HomeSection } from '../theme/types';
 
@@ -35,7 +35,7 @@ type Covers = Record<HomeSection, (string | undefined)[]>;
 function readCovers(region: string, range: string): Covers {
   const recent = getRecent(12).map((r) => r.thumb);
   const tops = getTopArtists(30, 6);
-  const trend = cacheGet<TrendingData | null>(`home:trending:${region}:${range}`)?.value?.songs?.map((s) => s.thumb);
+  const trend = cacheGet<TrendingData | null>(`home:${trendingKey(region, range)}`)?.value?.songs?.map((s) => s.thumb);
   const picks = (cacheGet<{ cards?: { thumb?: string }[] }[][]>('home:picks')?.value ?? []).flat().flatMap((s) => (s?.cards ?? []).map((c) => c.thumb));
   return {
     myPlaylists: getPlaylists().map((p) => p.thumb),

@@ -71,7 +71,9 @@ function derive(t: Theme): Theme {
   }
   const media = t.background.type !== 'preset' && !!t.background.uri;
   // Button colour picked in Appearance (not for the cover themes: their accent comes from the cover)
-  const pick = isAccentId(t.accent) && preset !== 'cover' && !(preset === 'smoke' && tone === 'cover') ? ACCENTS[t.accent][isLightBg(palette.bg) ? 'light' : 'dark'] : null;
+  // The phonk scenes keep their neon as long as the button colour is still the green everyone starts with
+  const neon = !!sceneTint && ownLook(t) !== 'fireplace' && t.accent === 'green';
+  const pick = !neon && isAccentId(t.accent) && preset !== 'cover' && !(preset === 'smoke' && tone === 'cover') ? ACCENTS[t.accent][isLightBg(palette.bg) ? 'light' : 'dark'] : null;
   const base = pick ? { ...palette, ...pick } : palette;
   const colors = { ...(media ? { ...base, surface: base.card } : base), accentText: base.accent };
   return { ...t, preset, colors, background: { ...t.background, color: palette.bg } };
@@ -132,9 +134,14 @@ function migrate(saved: unknown): unknown {
   return anchor ? { ...saved, miniPlayer: { ...mp, anchor } } : saved;
 }
 
-const LOOKS: readonly PlayerLook[] = ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal', 'cart', 'disco', 'chest', 'boat', 'balloon'];
+const LOOKS: readonly PlayerLook[] = ['classic', 'vinyl', 'halo', 'beach', 'fireplace', 'frame', 'minimal', 'cart', 'disco', 'chest', 'boat', 'balloon', 'race', 'arcade'];
 // the block players: one picked by hand stays when the Blocks theme is put on or its scene changes
-const BLOCK_LOOKS: readonly PlayerLook[] = ['fireplace', 'cart', 'disco', 'chest', 'boat', 'balloon'];
+const BLOCK_LOOKS: readonly PlayerLook[] = ['fireplace', 'cart', 'disco', 'chest', 'boat', 'balloon', 'race', 'arcade'];
+// the player a Blocks scene brings along: the race for the phonk streets, the game room for its own, else the fireplace
+const ownLook = (t: Theme): PlayerLook => {
+  const s = blocksScene(t.effects);
+  return s === 'drift' || s === 'driftred' ? 'race' : s === 'gaming' ? 'arcade' : 'fireplace';
+};
 const isLook = (v: unknown): v is PlayerLook => LOOKS.includes(v as PlayerLook);
 
 // Cartoon is the Christmas style: putting it on opens the songs in the fireplace room (Lab, upright). Taking it off gives
@@ -142,9 +149,10 @@ const isLook = (v: unknown): v is PlayerLook => LOOKS.includes(v as PlayerLook);
 // hand while Cartoon is on stays.
 function playerFor(t: Theme, style: Theme['style']): Theme['player'] {
   let p = t.player;
-  const room = t.preset === 'blocks' && p.look === 'fireplace';
-  if (t.style === 'glass' && style !== 'glass' && room) p = { ...p, look: p.before && p.before !== 'fireplace' ? p.before : 'classic' };
-  if (t.style !== 'glass' && style === 'glass' && t.preset === 'blocks' && !BLOCK_LOOKS.includes(p.look ?? 'classic')) return { ...p, before: p.look ?? 'classic', look: 'fireplace' };
+  const own = ownLook(t);
+  const room = t.preset === 'blocks' && p.look === own;
+  if (t.style === 'glass' && style !== 'glass' && room) p = { ...p, look: p.before && p.before !== own ? p.before : 'classic' };
+  if (t.style !== 'glass' && style === 'glass' && t.preset === 'blocks' && !BLOCK_LOOKS.includes(p.look ?? 'classic')) return { ...p, before: p.look ?? 'classic', look: own };
   if (style === 'cartoon' && t.style !== 'cartoon') return { ...p, before: p.look === 'minimal' && t.style === 'minimal' ? p.before ?? 'frame' : p.look ?? 'classic', look: 'fireplace' };
   // Minimal comes with its own player the same way
   const back = (p.look === 'fireplace' && t.style === 'cartoon') || (p.look === 'minimal' && t.style === 'minimal') ? (p.before && p.before !== p.look ? p.before : 'frame') : p.look;
@@ -157,8 +165,9 @@ function playerFor(t: Theme, style: Theme['style']): Theme['player'] {
 function playerForPreset(t: Theme, preset: Theme['preset']): Theme['player'] {
   const p = t.player;
   if (preset === t.preset || t.style === 'cartoon' || t.style === 'minimal') return p;
-  if (preset === 'blocks') return { ...p, before: p.look === 'fireplace' ? p.before ?? 'classic' : p.look ?? 'classic', look: 'fireplace' };
-  if (t.preset === 'blocks' && p.look === 'fireplace') return { ...p, look: p.before && p.before !== 'fireplace' ? p.before : 'classic' };
+  const own = ownLook(t);
+  if (preset === 'blocks') return { ...p, before: p.look === own ? p.before ?? 'classic' : p.look ?? 'classic', look: own };
+  if (t.preset === 'blocks' && p.look === own) return { ...p, look: p.before && p.before !== own ? p.before : 'classic' };
   return p;
 }
 
@@ -229,12 +238,12 @@ function sanitize(t: Theme): Theme {
       // 27/11: 'matte' was renamed to 'frost', and 'smoke' was removed (moved to 'frost')
       // 05/12: the 8 lens looks; older ids are mapped (Glow 'clear' → glow, Frosted 'frost' / 'matte' / 'smoke' → frosted)
       // 06/12: only Liquid (iOS), Frosted and Neon are offered; a theme on another look becomes Liquid with that look kept for cards
-      material: ((m) => (m === 'liquid' || m === 'frosted' || m === 'neon' || m === 'all' ? m : 'liquid'))(migrateMaterial(t.glass.material, d.glass.material ?? 'liquid')),
+      material: ((m) => (m === 'liquid' || m === 'coloros' || m === 'frosted' || m === 'neon' || m === 'all' ? m : 'liquid'))(migrateMaterial(t.glass.material, d.glass.material ?? 'liquid')),
       lens: t.glass.lens !== false,
       rim: t.glass.rim !== false,
       // 06/12: off by default (iOS glass cannot see other iOS glass under it, so the dock showed only the background)
       cardsIos: t.glass.cardsIos === true,
-      cardLook: ((m) => (isLensLook(m) && m !== 'frosted' ? m : isLensLook(t.glass.cardLook) ? t.glass.cardLook : 'ios'))(migrateMaterial(t.glass.material, 'liquid')),
+      cardLook: ((m) => (isLensLook(m) && m !== 'frosted' && m !== 'coloros' ? m : isLensLook(t.glass.cardLook) ? t.glass.cardLook : 'ios'))(migrateMaterial(t.glass.material, 'liquid')),
       neon: typeof t.glass.neon === 'string' && /^(#[0-9a-fA-F]{6})?$/.test(t.glass.neon) ? t.glass.neon : '',
     },
     buttonShape: t.buttonShape === 'round' ? 'round' : 'square',
@@ -518,7 +527,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           const t = scene ? { ...t0, effects: { ...t0.effects, blocksScene: scene } } : t0;
           const glass = { ...t, style: 'glass' as const, player: playerFor(t, 'glass') };
           const p = glass.player;
-          const player = p.look && p.look !== 'fireplace' && BLOCK_LOOKS.includes(p.look) ? p : { ...p, before: p.look === 'fireplace' ? p.before ?? 'classic' : p.look ?? 'classic', look: 'fireplace' as const };
+          const own = ownLook(t);
+          // the last scene's own player goes with it; one picked by hand stays
+          const came = p.look === 'fireplace' || (t0.preset === 'blocks' && p.look === ownLook(t0));
+          const player = p.look && !came && BLOCK_LOOKS.includes(p.look) ? p : { ...p, before: came || p.look === own ? p.before ?? 'classic' : p.look ?? 'classic', look: own };
           return derive({ ...glass, preset: 'blocks', followSystem: false, player });
         });
       },

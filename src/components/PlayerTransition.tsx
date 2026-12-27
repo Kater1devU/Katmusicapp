@@ -130,7 +130,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     fireSV.value = fire ? 1 : 0;
   }, [fire, fireSV]);
   // players that draw on a GPU canvas: such a canvas can show through opacity 0, so it is taken out while closed
-  const gpu = theme.player.look === 'cart' || theme.player.look === 'disco' || theme.player.look === 'chest' || theme.player.look === 'boat' || theme.player.look === 'balloon';
+  const gpu = theme.player.look === 'cart' || theme.player.look === 'disco' || theme.player.look === 'chest' || theme.player.look === 'boat' || theme.player.look === 'balloon' || theme.player.look === 'race' || theme.player.look === 'arcade';
   const gpuSV = useSharedValue(gpu ? 1 : 0);
   useEffect(() => {
     gpuSV.value = gpu ? 1 : 0;

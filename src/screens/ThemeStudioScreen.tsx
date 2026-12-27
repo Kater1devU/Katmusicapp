@@ -2,7 +2,7 @@ import { BLUR_PICKS, HAS_LIVE_BLUR, setBlurPick, useBlurPick } from '../componen
 import React, { useRef, useState } from 'react';
 import { FrostFill } from '../components/kit/FrostFill';
 import { hasLiquidGlass } from '../components/Glass';
-import { GLASS_MATERIALS, GLASS_TYPES, type LensMaterial } from '../components/glass/materials';
+import { GLASS_MATERIALS, GLASS_TYPES, isLens } from '../components/glass/materials';
 import { ActivityIndicator, Alert, GestureResponderEvent, ScrollView, StyleSheet, useColorScheme, View, Platform } from 'react-native';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
@@ -420,7 +420,7 @@ export function ThemeStudioScreen() {
                 <>
                   <Row title={t('studio.cardLook')} hint={t('studio.cardLook.hint')} />
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 }}>
-                    {GLASS_MATERIALS.filter((m): m is LensMaterial => m !== 'liquid' && m !== 'neon').map((m) => {
+                    {GLASS_MATERIALS.filter(isLens).map((m) => {
                       const on = (theme.glass.cardLook ?? 'ios') === m;
                       return (
                         <Tap

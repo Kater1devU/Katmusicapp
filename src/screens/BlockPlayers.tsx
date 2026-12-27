@@ -48,7 +48,7 @@ const A = {
   cloud: require('../../assets/art/cloud.webp'),
   moon: require('../../assets/art/moon.webp'),
 };
-const ICON = {
+export const ICON = {
   close: require('../../assets/players/i-close.webp'),
   more: require('../../assets/players/i-more.webp'),
   shuffle: require('../../assets/players/i-shuffle.webp'),
@@ -62,25 +62,26 @@ const ICON = {
   phones: require('../../assets/players/i-phones.webp'),
   prev: require('../../assets/players/i-prev.webp'),
   play: require('../../assets/players/i-play.webp'),
+  play2: require('../../assets/players/i-play2.webp'), // white, for the pink key
   pause: require('../../assets/players/i-pause.webp'),
   next: require('../../assets/players/i-next.webp'),
   volume: require('../../assets/players/i-volume.webp'),
   mute: require('../../assets/players/i-mute.webp'),
 };
 const INK = '#FFF6E2';
-const MAX_FONT = 1.15; // the boxes have a fixed place: letters may follow the phone's font size only this far
+export const MAX_FONT = 1.15; // the boxes have a fixed place: letters may follow the phone's font size only this far
 const fmt = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 // ---- shared parts
 // pixel lettering with a hard shadow. The face has no Chinese, Japanese or Korean: Android writes those with its own
-function Px({ size, color = INK, shadow = '#1C1420', style, ...rest }: React.ComponentProps<typeof Text> & { size: number; color?: string; shadow?: string }) {
+export function Px({ size, color = INK, shadow = '#1C1420', style, ...rest }: React.ComponentProps<typeof Text> & { size: number; color?: string; shadow?: string }) {
   const ready = useFontsReady();
   const own: TextStyle = ready ? { fontFamily: PIXEL_FONT, fontSize: size, lineHeight: Math.round(size * 1.06) } : { fontSize: size * 0.76, lineHeight: Math.round(size * 1.06), fontWeight: '800' };
   return <Text maxFontSizeMultiplier={MAX_FONT} {...rest} style={[own, { color, textShadowColor: shadow, textShadowOffset: { width: size / 13, height: size / 13 }, textShadowRadius: 0.1 }, style]} />;
 }
 
 // a block with a drawing on it: sinks when pressed, the drawing hops
-function Key({ icon, size, label, onPress, on, dim, face = 'stone' }: { icon: number; size: number; label: string; onPress: () => void; on?: boolean; dim?: boolean; face?: 'stone' | 'grass' | 'dark' }) {
+export function Key({ icon, size, label, onPress, on, dim, face = 'stone' }: { icon: number; size: number; label: string; onPress: () => void; on?: boolean; dim?: boolean; face?: 'stone' | 'grass' | 'dark' | 'neon' | 'pink' }) {
   const [down, setDown] = useState(false);
   const hop = useSharedValue(0);
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: hop.value }] }));
@@ -99,7 +100,8 @@ function Key({ icon, size, label, onPress, on, dim, face = 'stone' }: { icon: nu
       accessibilityState={on == null ? undefined : { selected: on }}
     >
       <View style={[{ width: size, height: size, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#3B3440' }, bevel(down, 'rgba(255,255,255,0.42)', 'rgba(0,0,0,0.55)'), { borderWidth: Math.max(2, Math.round(size / 17)) }, down ? { transform: [{ translateY: 3 }] } : null]}>
-        {face === 'dark' ? null : <Image source={face === 'grass' ? A.grass : A.stone} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />}
+        {face === 'neon' || face === 'pink' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: face === 'pink' ? '#D42E9C' : '#2C1650' }]}><View style={{ height: '46%', backgroundColor: face === 'pink' ? '#FF5FC4' : '#3D2170' }} /></View> : null}
+        {face !== 'stone' && face !== 'grass' ? null : <Image source={face === 'grass' ? A.grass : A.stone} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />}
         {face === 'stone' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,16,30,0.34)' }]} /> : null}
         {on ? <View style={[StyleSheet.absoluteFill, { borderWidth: 2, borderColor: '#FFE066', backgroundColor: 'rgba(255,224,102,0.14)' }]} /> : null}
         <Animated.Image source={icon} fadeDuration={0} style={[{ width: size * 0.6, height: size * 0.6, opacity: dim ? 0.5 : 1 }, st]} />
@@ -109,7 +111,7 @@ function Key({ icon, size, label, onPress, on, dim, face = 'stone' }: { icon: nu
 }
 
 // everything the three have in common
-function useBlockPlayer() {
+export function useBlockPlayer() {
   const t = useT();
   const stage = usePlayerTransition();
   const insets = useSafeAreaInsets();
@@ -201,7 +203,7 @@ function useSung(k: Common) {
   }, [lines, k.active]);
   return line;
 }
-function Sung({ k, style, size = 22 }: { k: Common; style: ViewStyle; size?: number }) {
+export function Sung({ k, style, size = 22 }: { k: Common; style: ViewStyle; size?: number }) {
   const line = useSung(k);
   if (!line) return null;
   return (
@@ -214,7 +216,7 @@ function Sung({ k, style, size = 22 }: { k: Common; style: ViewStyle; size?: num
 }
 
 // the time: a bar of little cells that fills up. Drag it anywhere
-const TimeBar = React.memo(function TimeBar({ width, duration, onSeek, fill, dark, mid }: { width: number; duration: number; onSeek: (s: number) => void; fill: string; dark: string; mid?: string }) {
+export const TimeBar = React.memo(function TimeBar({ width, duration, onSeek, fill, dark, mid }: { width: number; duration: number; onSeek: (s: number) => void; fill: string; dark: string; mid?: string }) {
   const at = useProgress();
   const [held, setHeld] = useState(-1);
   const v = useSharedValue(0);
@@ -279,46 +281,46 @@ const TimeBar = React.memo(function TimeBar({ width, duration, onSeek, fill, dar
   );
 });
 
-function Head({ k, onClose, volume = true }: { k: Common; onClose: () => void; volume?: boolean }) {
+export function Head({ k, onClose, volume = true, face }: { k: Common; onClose: () => void; volume?: boolean; face?: 'neon' }) {
   const { closeCfg } = usePlayerTransition(); // null: the player is a column of its own on a computer, nothing to close
   return (
     <CloseZone>
       <View collapsable={false} style={[styles.head, { top: k.insets.top + 6 }]}>
         <View style={{ flexDirection: 'row', gap: 8, zIndex: 20 }}>
-          {closeCfg ? <Key icon={ICON.close} size={42} label={k.t('common.close')} onPress={onClose} /> : null}
-          {volume ? <VolumeCorner size={42} button={(muted, press) => <Key icon={muted ? ICON.mute : ICON.volume} size={42} label={k.t('desk.volume')} onPress={press} />} /> : null}
+          {closeCfg ? <Key face={face} icon={ICON.close} size={42} label={k.t('common.close')} onPress={onClose} /> : null}
+          {volume ? <VolumeCorner size={42} button={(muted, press) => <Key face={face} icon={muted ? ICON.mute : ICON.volume} size={42} label={k.t('desk.volume')} onPress={press} />} /> : null}
         </View>
-        <Key icon={ICON.more} size={42} label={k.t('halo.more')} onPress={k.menu} />
+        <Key face={face} icon={ICON.more} size={42} label={k.t('halo.more')} onPress={k.menu} />
       </View>
     </CloseZone>
   );
 }
-function Buttons({ k, s }: { k: Common; s: number }) {
+export function Buttons({ k, s, face }: { k: Common; s: number; face?: 'neon' }) {
   const { t } = k;
   return (
     <View style={styles.row}>
-      <Key icon={ICON.shuffle} size={s * 0.8} label="Shuffle" onPress={k.toggleShuffle} on={k.shuffle} dim={!k.shuffle} />
-      <Key icon={ICON.prev} size={s} label={t('halo.prev')} onPress={k.prev} />
-      <Key icon={k.isPlaying ? ICON.pause : ICON.play} size={s * 1.32} face="grass" label={t(k.isPlaying ? 'halo.pause' : 'halo.play')} onPress={k.togglePlay} />
-      <Key icon={ICON.next} size={s} label={t('halo.next')} onPress={k.next} />
-      <Key icon={k.repeat === 'one' ? ICON.repeat1 : ICON.repeat} size={s * 0.8} label={k.repeat === 'one' ? 'Repeat one' : 'Repeat'} onPress={k.cycleRepeat} on={k.repeat !== 'off'} dim={k.repeat === 'off'} />
+      <Key face={face} icon={ICON.shuffle} size={s * 0.8} label="Shuffle" onPress={k.toggleShuffle} on={k.shuffle} dim={!k.shuffle} />
+      <Key face={face} icon={ICON.prev} size={s} label={t('halo.prev')} onPress={k.prev} />
+      <Key icon={k.isPlaying ? ICON.pause : face ? ICON.play2 : ICON.play} size={s * 1.32} face={face ? 'pink' : 'grass'} label={t(k.isPlaying ? 'halo.pause' : 'halo.play')} onPress={k.togglePlay} />
+      <Key face={face} icon={ICON.next} size={s} label={t('halo.next')} onPress={k.next} />
+      <Key face={face} icon={k.repeat === 'one' ? ICON.repeat1 : ICON.repeat} size={s * 0.8} label={k.repeat === 'one' ? 'Repeat one' : 'Repeat'} onPress={k.cycleRepeat} on={k.repeat !== 'off'} dim={k.repeat === 'off'} />
     </View>
   );
 }
-function Extras({ k, s }: { k: Common; s: number }) {
+export function Extras({ k, s, face }: { k: Common; s: number; face?: 'neon' }) {
   const { t } = k;
   return (
     <View style={[styles.row, { justifyContent: 'space-around' }]}>
-      <Key icon={ICON.book} size={s} label={t('player.openLyrics')} onPress={() => k.setBook(true)} />
-      <Key icon={k.isLiked ? ICON.heart : ICON.heartO} size={s} label="Like" onPress={() => !k.idle && k.toggleLike(k.track.id)} on={k.isLiked} />
-      <Key icon={ICON.phones} size={s} label={t('fx.title')} onPress={k.pickFx} on={k.fxOn} />
-      <Key icon={ICON.chest} size={s} label={t('queue.title')} onPress={() => k.setQueueOpen(true)} />
+      <Key face={face} icon={ICON.book} size={s} label={t('player.openLyrics')} onPress={() => k.setBook(true)} />
+      <Key face={face} icon={k.isLiked ? ICON.heart : ICON.heartO} size={s} label="Like" onPress={() => !k.idle && k.toggleLike(k.track.id)} on={k.isLiked} />
+      <Key face={face} icon={ICON.phones} size={s} label={t('fx.title')} onPress={k.pickFx} on={k.fxOn} />
+      <Key face={face} icon={ICON.chest} size={s} label={t('queue.title')} onPress={() => k.setQueueOpen(true)} />
     </View>
   );
 }
 
 // the words of the song on the pages of an open book, over the player
-function Book({ k, top, bottom }: { k: Common; top: number; bottom: number }) {
+export function Book({ k, top, bottom }: { k: Common; top: number; bottom: number }) {
   const lyrics = useMemo(() => <LyricsView status={k.lyr.status} lyrics={k.lyr.lyrics} onSeek={k.seekTo} scale={0.8} ink="#3A2416" fadeStops={[0.08, 0.88]} />, [k.lyr.status, k.lyr.lyrics, k.seekTo]);
   if (!k.book) return null;
   return (
@@ -336,7 +338,7 @@ function Book({ k, top, bottom }: { k: Common; top: number; bottom: number }) {
   );
 }
 
-function CoverBox({ k, size, style }: { k: Common; size: number; style?: ViewStyle }) {
+export function CoverBox({ k, size, style }: { k: Common; size: number; style?: ViewStyle }) {
   return (
     <View style={[{ width: size, height: size, backgroundColor: '#2A2030', overflow: 'hidden' }, style]}>
       {k.track.thumb ? <SmartImage url={k.track.thumb} size={Math.round(size * 3)} style={StyleSheet.absoluteFill} /> : <Image source={ICON.phones} style={{ width: size * 0.5, height: size * 0.5, margin: size * 0.25 }} />}
@@ -427,7 +429,7 @@ export function CartNowPlaying({ onClose }: { onClose: () => void }) {
 }
 // how far the song is, 0..1; a jump (seek, another song) is walked through quickly. A piece of its own that draws nothing:
 // the time comes twice a second, and the player around it must not be redrawn with it
-const ShareFeed = React.memo(function ShareFeed({ v, k }: { v: SharedValue<number>; k: Common }) {
+export const ShareFeed = React.memo(function ShareFeed({ v, k }: { v: SharedValue<number>; k: Common }) {
   const { clock, live } = k;
   const duration = k.idle ? 0 : k.duration;
   const at = useProgress();
@@ -818,7 +820,7 @@ export function ChestNowPlaying({ onClose }: { onClose: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   head: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', justifyContent: 'space-between' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sung: { backgroundColor: 'rgba(16,10,22,0.72)', borderWidth: 2, borderColor: 'rgba(255,246,226,0.5)', paddingHorizontal: 12, paddingVertical: 3 },

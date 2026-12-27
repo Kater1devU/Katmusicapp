@@ -71,6 +71,8 @@ const RANGE_MATCH: Record<TrendingRange, RegExp> = {
   month: /month|tháng|monthly/i,
   year: /year|năm|yearly|20\d\d/i,
 };
+// what a chart is kept under (the number: lists kept before 27/12 came from other places and are not read any more)
+export const trendingKey = (region: string, range: string) => `trending2:${region}:${range}`;
 export type TrendingData = { title: string; playlistId?: string; songs: Track[]; gathering?: { have: number; need: number } };
 // 09/12: the region is the listener's country. A country without a chart (YouTube Music has one for about 60
 // countries) answers with nothing or an error: the weekly chart then falls back to the global one.
@@ -90,6 +92,25 @@ export async function loadTrending(range: TrendingRange, region: TrendingRegion)
   }
   return null;
 }
+// The chart YouTube Charts publishes as a playlist: the same songs on every device. Known ids need no search
+const CHART_ID: Record<string, string> = { VN: 'PL4fGSI1pDJn4bRKr6tjRWaGlqRg_zY_is' };
+const CHART_NAMES: Record<string, string[]> = { ZZ: ['Global'], US: ['United States', 'USA'], KR: ['South Korea', 'Korea'], GB: ['United Kingdom', 'UK'], CZ: ['Czechia', 'Czech Republic'], TR: ['Turkey', 'Türkiye'], AE: ['United Arab Emirates', 'UAE'] };
+async function officialChart(region: TrendingRegion): Promise<TrendingData | null> {
+  const names = CHART_NAMES[region] ?? [countryName(region)];
+  const read = async (id: string) => {
+    const col = await ytmusic().getCollection('playlist', id, 100);
+    return col.songs.length >= 20 ? { title: col.title || `Top 100 Songs ${names[0]}`, playlistId: id, songs: col.songs.slice(0, 50).map(toTrack) } : null;
+  };
+  const kept = CHART_ID[region] ?? cacheGet<string>(`chart.id:${region}`)?.value;
+  const own = kept ? await read(kept).catch(() => null) : null;
+  if (own) return own;
+  const hit = await ytmusic().findChart(names); // also when a known one has moved
+  if (!hit || hit.id === kept) return null;
+  const r = await read(hit.id);
+  if (r) cacheSet(`chart.id:${region}`, hit.id);
+  return r;
+}
+
 async function loadTrendingIn(range: TrendingRange, region: TrendingRegion): Promise<TrendingData | null> {
   if (range !== 'week') {
     const r = await loadTrendingSummed(range, region);
@@ -102,6 +123,8 @@ async function loadTrendingIn(range: TrendingRange, region: TrendingRegion): Pro
   } catch (e) {
     console.warn('[trending] week', e);
   }
+  const chart = await officialChart(region).catch((e) => (console.warn('[trending] official', e), null));
+  if (chart) return chart;
   const shelves = await charts(region);
   const cards = shelves.flatMap((s) => s.cards.map((c) => ({ ...c, shelf: s.title })));
   const lists = cards.filter((c) => c.kind === 'playlist');

@@ -56,3 +56,22 @@ export const BALLOON = {
   solo: { day: require('../../assets/players/basket-solo.webp'), night: require('../../assets/players/basket-solo-night.webp'), motion: require('../../assets/players/basket-solo-motion.webp') },
   love: { day: require('../../assets/players/basket-love.webp'), night: require('../../assets/players/basket-love-night.webp'), motion: require('../../assets/players/basket-love-motion.webp') },
 };
+// The street race: the neon street repeats like the strips above; `car`: the row the middle of the car's picture belongs on
+export const RACE = {
+  w: 3024, h: 2352, rail: 1324, road: [1256, 1450], block: 78.93, floor: 2190, // block: how high one block is (the towers go on upwards); floor: the last row used, plain rock
+  street: require('../../assets/players/street.webp'),
+  farW: 1800, farH: 640,
+  far: require('../../assets/players/skyline.webp'),
+  carW: 706, carH: 387, car: 1193, cols: 5, frames: 14, reach: 8,
+  wheels: [[155, 340], [551, 341]], // the middle of each
+  solo: { sheet: require('../../assets/players/race-solo.webp'), motion: require('../../assets/players/race-solo-motion.webp') },
+  love: { sheet: require('../../assets/players/race-love.webp'), motion: require('../../assets/players/race-love-motion.webp') },
+};
+// The game room, seen straight on. tv: the screen on the wall (left, top, right, bottom); led: the same room lit only by its
+// white strips of light, which the app colours
+export const ROOM = {
+  w: 1170, h: 2532, tv: [296, 401, 874, 978], frame: 1044, heads: 1286,
+  fans: [[1016, 1272], [1016, 1157]],
+  solo: { room: require('../../assets/players/gameroom.webp'), led: require('../../assets/players/gameroom-led.webp'), crop: [444, 1294, 726, 1754], cols: 7, frames: 14, reach: 8, sheet: require('../../assets/players/gamer-solo.webp'), motion: require('../../assets/players/gamer-solo-motion.webp') },
+  love: { room: require('../../assets/players/gameroom-love.webp'), led: require('../../assets/players/gameroom-led-love.webp'), crop: [260, 1288, 910, 1756], cols: 4, frames: 14, reach: 8, sheet: require('../../assets/players/gamer-love.webp'), motion: require('../../assets/players/gamer-love-motion.webp') },
+};

@@ -20,14 +20,17 @@ import type { BlocksScene, Theme } from '../theme/types';
 
 type Style = Theme['style'];
 // 'blocks' is not a style of its own: it is Glass with the Blocks colours, given a card so it can be found
-type ShelfId = Style | 'blocks' | 'blocks-cave' | 'blocks-snow' | 'blocks-sakura';
+type ShelfId = Style | 'blocks' | 'blocks-cave' | 'blocks-snow' | 'blocks-sakura' | 'blocks-drift' | 'blocks-driftred' | 'blocks-gaming';
 // the Blocks scenes each get a card of their own (Blocks colours, another picture and button colour)
-const SCENE_OF: Partial<Record<ShelfId, BlocksScene>> = { blocks: 'cabin', 'blocks-cave': 'cave', 'blocks-snow': 'snow', 'blocks-sakura': 'sakura' };
+const SCENE_OF: Partial<Record<ShelfId, BlocksScene>> = { blocks: 'cabin', 'blocks-cave': 'cave', 'blocks-snow': 'snow', 'blocks-sakura': 'sakura', 'blocks-drift': 'drift', 'blocks-driftred': 'driftred', 'blocks-gaming': 'gaming' };
 const SHELF: { id: ShelfId; name: string; light: number; dark: number }[] = [
   { id: 'blocks', name: '', light: require('../../assets/themes/blocks-light.webp'), dark: require('../../assets/themes/blocks-dark.webp') },
   { id: 'blocks-cave', name: '', light: require('../../assets/themes/blocks-cave.webp'), dark: require('../../assets/themes/blocks-cave.webp') },
   { id: 'blocks-snow', name: '', light: require('../../assets/themes/blocks-snow.webp'), dark: require('../../assets/themes/blocks-snow.webp') },
   { id: 'blocks-sakura', name: '', light: require('../../assets/themes/blocks-sakura.webp'), dark: require('../../assets/themes/blocks-sakura.webp') },
+  { id: 'blocks-drift', name: '', light: require('../../assets/themes/blocks-drift.webp'), dark: require('../../assets/themes/blocks-drift.webp') },
+  { id: 'blocks-driftred', name: '', light: require('../../assets/themes/blocks-driftred.webp'), dark: require('../../assets/themes/blocks-driftred.webp') },
+  { id: 'blocks-gaming', name: '', light: require('../../assets/themes/blocks-gaming.webp'), dark: require('../../assets/themes/blocks-gaming.webp') },
   { id: 'haze', name: '', light: require('../../assets/themes/haze-light.webp'), dark: require('../../assets/themes/haze-dark.webp') }, // '' = a name in the app's language
   { id: 'minimal', name: '', light: require('../../assets/themes/minimal-light.webp'), dark: require('../../assets/themes/minimal-dark.webp') },
   { id: 'cartoon', name: 'Cartoon', light: require('../../assets/themes/cartoon-light.webp'), dark: require('../../assets/themes/cartoon-dark.webp') },

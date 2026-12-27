@@ -248,7 +248,7 @@ half4 main(float2 p) { half a = half(0.78 * clamp((p.y - y.x) / (y.y - y.x), 0.0
 `);
 export const BEAT = 520; // ms
 
-function Note({ g, clock, off, x, y, size, color, dim }: { g: GpuImage; clock: SharedValue<number>; off: number; x: number; y: number; size: number; color: string; dim: SharedValue<number> }) {
+export function Note({ g, clock, off, x, y, size, color, dim }: { g: GpuImage; clock: SharedValue<number>; off: number; x: number; y: number; size: number; color: string; dim: SharedValue<number> }) {
   const t = useDerivedValue(() => (clock.value / 2800 + off) % 1);
   const move = useDerivedValue(() => [{ translateX: x + Math.sin(t.value * 6.2832 + off * 5) * 12 }, { translateY: y - t.value * 120 }], [x, y]);
   const seen = useDerivedValue(() => Math.min(1, t.value * 6) * Math.min(1, (1 - t.value) * 2.5) * dim.value);

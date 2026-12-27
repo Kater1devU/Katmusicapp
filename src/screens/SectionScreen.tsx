@@ -33,7 +33,7 @@ import { popMode } from '../theme/pop';
 import { isMat, matChip } from '../theme/skin';
 import { useDisplayFont } from '../theme/fonts';
 import { cacheGet, getTopArtists, isSaved, setSaved, useDbVersion } from '../data/db';
-import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, once, useRemote } from '../data/homeData';
+import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, trendingKey, once, useRemote } from '../data/homeData';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import type { Card, Shelf } from '../music/ytmusic';
 import type { Track } from '../data/mock';
@@ -500,7 +500,7 @@ function useTrendingModel(on: boolean): Model {
   const { playTrack } = usePlayerPick('playTrack');
   const range = theme.home.trendingRange;
   const region = theme.home.trendingRegion;
-  const key = `trending:${region}:${range}`;
+  const key = trendingKey(region, range);
   const r = useRemote(key, () => once(key, () => loadTrending(range, region)), on, 6 * 60 * 60 * 1000);
   const songs = r.data?.songs ?? [];
   const chartTitle = r.data ? r.data.title || t(range === 'month' ? 'home.topMonthSongs' : range === 'year' ? 'home.topYearSongs' : 'home.topWeekSongs') : '';
