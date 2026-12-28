@@ -34,7 +34,7 @@ const POSITIONS: Position[] = [
 ];
 const EDGES: Edge[] = ['top', 'bottom', 'left', 'right'];
 const TABS: TabId[] = ['home', 'search', 'library', 'settings'];
-const SECTIONS: HomeSection[] = ['myPlaylists', 'recent', 'moments', 'trending', 'topArtists', 'recommended', 'playlistPicks']; // saved 'feed' is dropped: it is Home's Community tab now
+const SECTIONS: HomeSection[] = ['myPlaylists', 'recent', 'moments', 'trending', 'mixes', 'topArtists', 'recommended', 'playlistPicks']; // saved 'feed' is dropped: it is Home's Community tab now
 const RANGES: TrendingRange[] = ['week']; // month and year were added up by a server this copy does not have
 const LANGS = ['vi', 'en'] as const;
 const BG_TYPES = ['preset', 'image', 'video'] as const;

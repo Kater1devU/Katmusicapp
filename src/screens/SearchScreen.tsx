@@ -71,6 +71,8 @@ const fmtLong = (sec: number) => {
   const s2 = `${Math.floor(sec % 60)}`.padStart(2, '0');
   return h ? `${h}:${`${m}`.padStart(2, '0')}:${s2}` : `${m}:${s2}`;
 };
+// what people put on YouTube and not on YouTube Music
+const MIXES = /vinahouse|vina ?house|viet ?mix|việt ?mix|remix|non-?\s?stop|\bmix\b|\bdj\b|mashup|karaoke|\bbeat\b|lo-?fi|nhạc sàn|nhac san|\bcover\b|\blive\b/i;
 const KINDS: SearchKind[] = ['all', 'song', 'album', 'artist', 'youtube'];
 
 // Thể loại & tâm trạng thật của YouTube Music (lưu lại trên máy, mỗi ngày làm mới một lần)
@@ -640,7 +642,11 @@ export function SearchScreen() {
               if (results.top?.song) seen.add(results.top.song.id);
               const fromSuggest = withSongs && suggest ? suggest.items.filter((x) => x.song && !seen.has(x.id)).map((x) => x.song!) : [];
               const songs = (withSongs ? [...fromSuggest, ...results.songs] : []).slice(0, all ? 6 : 80).map(toTrack);
-              const videos = (withSongs ? results.videos : []).slice(0, all ? 4 : 40).map(toTrack);
+              // Tất cả: the music videos first, then ordinary YouTube. For a mix or a remix that is where the music is: on top then
+              const own = new Set(results.songs.map((x) => x.id));
+              const both = [...results.videos.slice(0, 4), ...(results.youtube ?? [])].filter((x, i, a) => !own.has(x.id) && x.id !== results.top?.song?.id && a.findIndex((y) => y.id === x.id) === i);
+              const mixes = all && MIXES.test(query);
+              const videos = (!withSongs ? [] : all ? both.slice(0, mixes ? 12 : 8) : results.videos.slice(0, 40)).map(toTrack);
               const albums = kind === 'all' || kind === 'album' ? results.albums.slice(0, all ? 6 : 40) : [];
               const libs = all ? libResults : [];
               const top = all ? results.top : undefined;
@@ -650,6 +656,7 @@ export function SearchScreen() {
               }
               // Tiêu đề nhóm: ở Tất cả thì nhóm nào cũng có; ở Bài hát chỉ cần tiêu đề "Video" để tách khỏi bài hát
               const head = (label: string, force = false) => (all || force) && <Text style={[styles.sectionHead, { color: text }]}>{label}</Text>;
+              const long = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : Math.floor(s / 60)) + `:${String(Math.floor(s % 60)).padStart(2, '0')}`;
               const songRow = (t: Track, label: string) => (
                 <Tap kind="row" radius={12} key={`yt-${t.id}`} onPress={() => playTrack(t, [t])} onLongPress={() => songMenu(t)} style={[styles.row, matRow()]}>
                   <Image source={{ uri: t.thumb }} style={[styles.cover, { backgroundColor: theme.colors.surface, borderRadius: 12 }]} />
@@ -658,7 +665,7 @@ export function SearchScreen() {
                       {t.title}
                     </Text>
                     <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>
-                      {label} • {t.artist}
+                      {label} • {t.artist}{label === 'YouTube' && t.duration ? ` • ${long(t.duration)}` : ''}
                     </Text>
                   </View>
                   {/* Nút ... : mở bảng thao tác của bài */}
@@ -684,12 +691,24 @@ export function SearchScreen() {
                   <Ionicons name="chevron-forward" size={18} color={textSecondary} />
                 </Tap>
               );
+              const tubeRows = videos.length > 0 && (
+                <>
+                  {head(tr('search.fromYoutube'), true)}
+                  {videos.map((t) => songRow(t, 'YouTube'))}
+                  {all && !!results.youtube?.length && (
+                    <Tap kind="button" radius={20} onPress={() => runSearch(query, 'youtube', true)} style={[styles.chip, { alignSelf: 'flex-start', marginTop: 6, marginBottom: 4, backgroundColor: theme.colors.surface }]}>
+                      <Text style={{ color: text, fontWeight: '700', fontSize: 13 }}>{tr('search.moreYoutube')}</Text>
+                    </Tap>
+                  )}
+                </>
+              );
               return (
                 <>
                   {!landscape && top && renderTop(top, playable)}
                   {/* the rest sits straight on the page, like the YouTube tab (08/12: the curved glass panel drew hard
                       edges over the background) */}
                   <View>
+                  {mixes && tubeRows}
                   {artists.length > 0 && head(tr('search.filter.artist'))}
                   {artists.map(cardRow)}
                   {songs.length > 0 && head(tr('search.filter.song'))}
@@ -698,8 +717,7 @@ export function SearchScreen() {
                       {songRow(t, tr('kind.song'))}
                     </Stagger>
                   ))}
-                  {videos.length > 0 && head(tr('search.fromYoutube'), true)}
-                  {videos.map((t) => songRow(t, 'YouTube'))}
+                  {!mixes && tubeRows}
                   {albums.length > 0 && head(tr('search.filter.album'))}
                   {albums.map(cardRow)}
                   {libs.length > 0 && head(tr('search.inLibrary'))}
@@ -740,7 +758,7 @@ export function SearchScreen() {
     const sideArtists = !userMode && showResults && resultsReady && results && kind === 'all' ? results.artists.slice(0, 4) : [];
     const discover = !showHistory && !searching;
     // 11/12: when the top result is all there is, it goes to the wide column instead of leaving that column empty
-    const lone = !!topCard && !!results && !(results.songs.length || results.videos.length || results.albums.length || results.artists.length);
+    const lone = !!topCard && !!results && !(results.songs.length || results.videos.length || results.youtube?.length || results.albums.length || results.artists.length);
     return (
       <SplitPane
         ratio={0.36}

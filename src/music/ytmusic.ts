@@ -843,6 +843,7 @@ export interface SearchResults {
   videos: Song[]; // video ca nhạc (nhiều bài Việt chỉ có dạng video, không có bản "bài hát")
   albums: Card[];
   artists: Card[];
+  youtube?: Song[]; // 'all' only: ordinary YouTube (28/12, Kat: vinahouse, remixes and long mixes are not on YouTube Music)
 }
 
 // Một dòng kết quả (MusicResponsiveListItem) thành thẻ album / nghệ sĩ / playlist
@@ -947,7 +948,7 @@ function videoSong(v: any): Song | null {
 }
 
 // Tìm video trên YouTube thường (không phải YouTube Music). Dán link thì trả về đúng video đó (đứng đầu)
-async function searchYouTube(yt: Innertube, query: string, out: SearchResults) {
+async function searchYouTube(yt: Innertube, query: string, out: SearchResults, more = 2) {
   const id = youtubeId(query);
   const seen = new Set<string>();
   const add = (list: any[]) => {
@@ -968,7 +969,7 @@ async function searchYouTube(yt: Innertube, query: string, out: SearchResults) {
     else if (k < 0) out.videos.unshift({ id, title: 'YouTube video', artist: 'YouTube', thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` });
     return;
   }
-  for (let i = 0; i < 2 && res?.has_continuation; i++) {
+  for (let i = 0; i < more && res?.has_continuation; i++) {
     try {
       res = await res.getContinuation();
       add(res.videos ?? []);
@@ -979,20 +980,36 @@ async function searchYouTube(yt: Innertube, query: string, out: SearchResults) {
   if (!out.videos.length) throw Object.assign(new Error('No results'), { noResults: true });
 }
 
+// Home's "Vinahouse & Remix" (28/12): what people upload to YouTube itself. Two searches, taken in turn; no clips under a
+// minute and a half
+export async function getMixes(queries: string[]): Promise<Song[]> {
+  const lists = await browse('mixes', 12000, async (yt) => {
+    const got = queries.map(() => ({ songs: [], videos: [], albums: [], artists: [] }) as SearchResults);
+    await allButOne(queries.map((q, i) => searchYouTube(yt, q, got[i], 0)));
+    return got.map((g) => g.videos.filter((v) => !v.duration || v.duration >= 90));
+  });
+  const out: Song[] = [];
+  for (let i = 0; i < 20; i++) for (const l of lists) if (l[i] && !out.some((x) => x.id === l[i].id)) out.push(l[i]);
+  return out.slice(0, 20);
+}
+
 export async function searchMusic(query: string, kind: SearchKind): Promise<SearchResults> {
   const t0 = Date.now();
   let r = await browse(`search ${kind}`, 10000, (yt) => searchOnce(yt, query, kind));
   const count = () => r.songs.length + r.videos.length + r.albums.length + r.artists.length + (r.top ? 1 : 0);
+  const tube = r.youtube;
   if (kind === 'all' && count() === 0) {
     // The mixed page came back with nothing the app can read: ask for each kind by itself before saying "nothing found"
     note('music', 'search all: empty page, asking by kind · src/music/ytmusic.ts searchMusic()');
     r = await browse('search by kind', 10000, async (yt) => {
       const out: SearchResults = { songs: [], videos: [], albums: [], artists: [] };
-      await allButOne((['song', 'video', 'album', 'artist'] as const).map((k) => searchFiltered(yt, query, k, out)));
-      return out;
+      await allButOne((['song', 'video', 'album', 'artist'] as const).map((k) => searchFiltered(yt, query, k, out))).catch((e) => {
+        if (!tube?.length) throw e;
+      });
+      return { ...out, youtube: tube };
     });
   }
-  note('music', `search ${kind}: ${r.songs.length} songs, ${r.videos.length} videos, ${r.albums.length} albums, ${r.artists.length} artists in ${Date.now() - t0} ms`);
+  note('music', `search ${kind}: ${r.songs.length} songs, ${r.videos.length} videos, ${r.albums.length} albums, ${r.artists.length} artists, ${r.youtube?.length ?? 0} from YouTube in ${Date.now() - t0} ms`);
   return r;
 }
 
@@ -1018,6 +1035,9 @@ async function searchOnce(yt: Innertube, query: string, kind: SearchKind): Promi
     await searchFiltered(yt, query, kind, out, 2);
     return out;
   }
+  // ordinary YouTube at the same time, its first page only; when that is slow or fails, the rest is shown without it
+  const tube: SearchResults = { songs: [], videos: [], albums: [], artists: [] };
+  const extra = withTimeout(searchYouTube(yt, query, tube, 0), 4500, 'YouTube').catch((e) => note('music', `search all: nothing from YouTube (${String((e as Error)?.message ?? e).slice(0, 80)})`));
   const res: any = await yt.music.search(query);
   for (const section of (res.contents ?? []) as any[]) {
     if (section?.type === 'MusicCardShelf') {
@@ -1027,6 +1047,8 @@ async function searchOnce(yt: Innertube, query: string, kind: SearchKind): Promi
       collect(section.contents ?? [], out);
     }
   }
+  await extra;
+  out.youtube = tube.videos;
   return out;
 }
 

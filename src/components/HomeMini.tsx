@@ -26,7 +26,7 @@ import { trendingKey, artistRefKey, type ArtistRef, type TrendingData } from '..
 import { defaultTheme } from '../theme/defaultTheme';
 import type { HomeSection } from '../theme/types';
 
-const H: Record<HomeSection, number> = { myPlaylists: 78, recent: 70, moments: 72, trending: 78, topArtists: 66, recommended: 72, playlistPicks: 74 };
+const H: Record<HomeSection, number> = { myPlaylists: 78, recent: 70, moments: 72, trending: 78, mixes: 72, topArtists: 66, recommended: 72, playlistPicks: 74 };
 const OFF_H = 48;
 const GAP = 8;
 const TOP = 12; // the board's own padding
@@ -43,6 +43,7 @@ function readCovers(region: string, range: string): Covers {
     recent,
     moments: [],
     trending: trend ?? [],
+    mixes: (cacheGet<{ thumb?: string }[]>('home:mixes2')?.value ?? []).map((s) => s.thumb),
     topArtists: tops.map((a) => cacheGet<ArtistRef>(artistRefKey(a.artist.split(',')[0]))?.value.thumb ?? a.seed.thumb),
     recommended: tops.map((a) => a.seed.thumb),
     playlistPicks: picks,

@@ -674,6 +674,36 @@ function Trending() {
   );
 }
 
+// Vinahouse, remixes and nonstop mixes (28/12, Kat: "YouTube has them, my app does not"): from YouTube itself, because
+// YouTube Music, where the other rows come from, has hardly any. Asked for twice a day
+function Mixes() {
+  const t = useT();
+  const { track, playTrack } = usePlayerPick('track', 'playTrack');
+  const songMenu = useSongMenu();
+  const year = new Date().getFullYear();
+  const r = useRemote('mixes2', async () => {
+    const got = (await ytmusic().getMixes([`nonstop vinahouse ${year}`, 'nhạc remix vinahouse hot tiktok'])).map(toTrack);
+    if (!got.length) throw new Error('No results'); // nothing is not kept for half a day: asked again next time
+    return got;
+  }, true, 12 * 60 * 60 * 1000);
+  const songs = r.data ?? [];
+  const long = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : `${Math.floor(s / 60)}`) + `:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  return (
+    <View>
+      <SectionTitle title={t('home.section.mixes')} />
+      {r.status === 'loading' && <Skeleton />}
+      {r.status === 'error' && <Failed onRetry={r.retry} />}
+      {songs.length > 0 && (
+        <HRow>
+          {songs.slice(0, 12).map((s) => (
+            <MediaCard key={s.id} title={s.title} top={s.artist} playing={s.id === track.id} count={s.duration ? long(s.duration) : undefined} thumb={s.thumb} onPress={() => playTrack(s, songs)} onLongPress={() => songMenu(s)} />
+          ))}
+        </HRow>
+      )}
+    </View>
+  );
+}
+
 function Recommended() {
   const { theme } = useTheme();
   const t = useT();
@@ -880,6 +910,8 @@ const SongSections = React.memo(function SongSections({ sections, landscape }: {
         return <MomentsSection Title={SectionTitle} />;
       case 'trending':
         return <Trending />;
+      case 'mixes':
+        return <Mixes />;
       case 'topArtists':
         return <TopArtists />;
       case 'recommended':
@@ -1043,6 +1075,8 @@ export function HomeScreen() {
         return <MomentsSection Title={SectionTitle} />;
       case 'trending':
         return <Trending />;
+      case 'mixes':
+        return <Mixes />;
       case 'topArtists':
         return <TopArtists />;
       case 'recommended':
