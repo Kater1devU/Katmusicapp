@@ -69,10 +69,12 @@ export async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | 
     if (!plainFallback && l.lines.some((x) => x.text)) plainFallback = { ...l, synced: false, lines: l.lines.map((x) => ({ t: null, text: x.text })) };
   };
 
+  const own = t.id.startsWith('own_'); // the user's own file: only its name can be looked for
+
   // 1. YouTube Music
   try {
     const { ytmusic, musicSupported } = require('./lazy') as typeof import('./lazy');
-    if (musicSupported) {
+    if (musicSupported && !own) {
       const y = await ytmusic().getYTLyrics(t.id);
       if (y?.synced && y.lines.length) return { synced: true, lines: y.lines, source: y.source };
       if (y) keepPlain({ synced: false, lines: y.lines, source: y.source });
@@ -82,7 +84,7 @@ export async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | 
   }
 
   // 2. SimpMusic
-  const sm = await getJson(`${SIMP}/${encodeURIComponent(t.id)}`);
+  const sm = own ? null : await getJson(`${SIMP}/${encodeURIComponent(t.id)}`);
   const item = Array.isArray(sm?.data) ? sm.data[0] : sm?.data ?? null;
   if (item?.syncedLyrics) {
     const lines = parseLrc(String(item.syncedLyrics));

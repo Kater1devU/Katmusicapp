@@ -8,7 +8,8 @@ import { RingAvatar } from '../components/StreakAvatar';
 import { Tap } from '../components/Tap';
 import { Text } from '../components/T';
 import type { TabId } from '../theme/types';
-import { createPlaylist, getDownloads, getLikedIds, getPlaylists, useDbVersion } from '../data/db';
+import { createPlaylist, getLikedIds, getPlaylists, useDbVersion } from '../data/db';
+import { downloadedCount, ownCount } from '../data/downloads';
 import { useProfile } from '../data/profile';
 import { useStreak } from '../data/streak';
 import { useFrame } from '../data/frames';
@@ -34,10 +35,11 @@ export function Sidebar({ width, tab, onChange }: { width: number; tab: TabId; o
   const dark = c.glassTint === 'dark';
   const lists = useMemo(() => {
     const own = getPlaylists().map((p) => ({ key: p.id, title: p.title, n: p.count, thumb: p.thumb, page: { type: 'collection', source: 'local', kind: 'playlist', id: p.id, title: p.title, thumb: p.thumb } as Page }));
-    const down = getDownloads().size;
+    const down = downloadedCount();
     return [
       { key: 'liked', title: t('home.liked'), n: getLikedIds().size, art: 'heart' as const, bg: '#5B3CC4', page: { type: 'collection', source: 'liked', kind: 'playlist', id: 'liked', title: t('home.liked') } as Page },
       ...(down ? [{ key: 'downloads', title: t('offline.downloaded'), n: down, art: 'arrow-down' as const, bg: '#1F7A50', page: { type: 'collection', source: 'downloads', kind: 'playlist', id: 'downloads', title: t('offline.downloaded') } as Page }] : []),
+      { key: 'own', title: t('own.title'), n: ownCount(), art: 'phone-portrait' as const, bg: '#1F5FA8', page: { type: 'collection', source: 'own', kind: 'playlist', id: 'own', title: t('own.title') } as Page },
       ...own,
     ];
   }, [dbv, t]); // eslint-disable-line react-hooks/exhaustive-deps

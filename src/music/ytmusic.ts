@@ -1,7 +1,7 @@
 import './polyfills';
 import { Innertube, Platform } from 'youtubei.js';
 import { log as note } from '../data/applog';
-import { cacheGet, cacheSet } from '../data/db';
+import { cacheGet, cacheSet, getTrackById } from '../data/db';
 
 export interface Song {
   id: string;
@@ -423,7 +423,19 @@ export function coreTitle(t: string): string {
   return parts[parts.length - 1] ?? ''; // "artist - title": the title is the last part that is not just "lyrics" etc.
 }
 
+// suggestions from one of the user's own files: YouTube does not know it, so from the song there that is most like it
+async function likeOwn(id: string): Promise<string | null> {
+  const t = getTrackById(id);
+  if (!t) return null;
+  const hit = (await searchSongs(`${t.title} ${t.artist}`.trim()).catch(() => []))[0];
+  return hit?.id ?? null;
+}
 export async function getUpNext(videoId: string): Promise<Song[]> {
+  if (videoId.startsWith('own_')) {
+    const like = await likeOwn(videoId);
+    if (!like) return [];
+    videoId = like;
+  }
   const yt = await getBrowseSession();
   const panel = await yt.music.getUpNext(videoId, true);
   const out: Song[] = [];

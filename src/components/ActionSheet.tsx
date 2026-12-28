@@ -17,7 +17,8 @@ import type { Track } from '../data/mock';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { useNav } from '../nav/Nav';
 import { addToPlaylist, createPlaylist, getPlaylists, getPlaylistTracks, playlistHas, removeFromPlaylist, useDbVersion } from '../data/db';
-import { download, removeDownload, useDownloads } from '../data/downloads';
+import { download, isOwn, removeDownload, useDownloads } from '../data/downloads';
+import { removeOwn, renameOwn } from '../data/ownMusic';
 import { musicSupported, ytmusic } from '../music/lazy';
 import { useScreenSize } from './ScreenSize';
 import { useEscape } from '../desktop/Keys';
@@ -214,7 +215,9 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
 
   const songActions = (track: Track, extra: ExtraAction[]): SheetAction[] => {
     const lists = getPlaylists().filter((p) => playlistHas(p.id, track.id));
-    return [
+    const own = isOwn(track.id); // the user's own file: its names can be mended, there is no link to share
+    const here = own && dlState(track.id) === 'done';
+    const all: (SheetAction | false)[] = [
       {
         label: t('sheet.addPlaylist'),
         icon: 'albums-outline',
@@ -222,7 +225,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         keepOpen: true,
         run: () => setContent({ kind: 'playlists', track }),
       },
-      {
+      !!track.artist && {
         label: t('sheet.goArtist'),
         icon: 'person-outline',
         value: mainArtist(track.artist),
@@ -230,7 +233,19 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         keepOpen: true,
         run: () => goArtist(track),
       },
-      {
+      own && {
+        label: t('own.rename'),
+        icon: 'pencil-outline',
+        keepOpen: true,
+        run: () => present({ kind: 'input', title: t('own.rename'), initial: track.title, submit: t('sheet.save'), about: { thumb: track.thumb, sub: track.artist }, onSubmit: (v) => v.trim() && renameOwn(track, { title: v.trim() }) }),
+      },
+      own && {
+        label: t('own.artist'),
+        icon: 'mic-outline',
+        keepOpen: true,
+        run: () => present({ kind: 'input', title: t('own.artist'), initial: track.artist, submit: t('sheet.save'), about: { thumb: track.thumb, sub: track.title }, onSubmit: (v) => renameOwn(track, { artist: v.trim() }) }),
+      },
+      !own && {
         label: t('sheet.share'),
         icon: 'share-outline',
         run: () => {
@@ -239,13 +254,35 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         },
       },
       ...extra.map<SheetAction>((e) => ({ label: e.label, icon: e.icon ?? (e.destructive ? 'remove-circle-outline' : 'ellipsis-horizontal-circle-outline'), run: e.run, destructive: e.destructive, on: e.on })),
+      here && {
+        label: t('own.remove'),
+        icon: 'trash-outline',
+        destructive: true,
+        keepOpen: true,
+        run: () =>
+          present({
+            kind: 'confirm',
+            title: t('own.removeQ', { title: track.title }),
+            sub: t('own.removeMsg'),
+            covers: [track.thumb],
+            keep: t('popup.keepIt'),
+            ok: t('popup.remove'),
+            danger: true,
+            onOk: () => {
+              if (liked.has(track.id)) toggleLike(track.id, track);
+              removeOwn(track);
+            },
+          }),
+      },
     ];
+    return all.filter((x): x is SheetAction => !!x);
   };
 
   // The four things done most: they stay open and say what they did (no toast: the sheet would cover it in the player)
   const quick = (track: Track) => {
     const on = liked.has(track.id);
     const dl = dlState(track.id);
+    const own = isOwn(track.id);
     return (
       <View style={styles.quick}>
         <Quick look={look} icon="play-forward-outline" label={t(did.next ? 'popup.upNext' : 'menu.playNext')} on={did.next} onPress={() => !did.next && (playNext(track), setDid((d) => ({ ...d, next: true })))} />
@@ -253,12 +290,12 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         <Quick look={look} icon={on ? 'heart' : 'heart-outline'} label={t(on ? 'popup.liked' : 'menu.like')} on={on} onPress={() => toggleLike(track.id, track)} />
         <Quick
           look={look}
-          icon={dl === 'done' ? 'arrow-down-circle' : 'arrow-down-circle-outline'}
-          label={t(dl === 'done' ? 'popup.downloaded' : dl === 'downloading' ? 'sheet.downloading' : 'sheet.download')}
+          icon={own ? 'phone-portrait-outline' : dl === 'done' ? 'arrow-down-circle' : 'arrow-down-circle-outline'}
+          label={t(own ? (dl === 'done' ? 'own.here' : 'own.elsewhere') : dl === 'done' ? 'popup.downloaded' : dl === 'downloading' ? 'sheet.downloading' : 'sheet.download')}
           on={dl === 'done'}
           busy={dl === 'downloading'}
           onPress={() => {
-            if (dl === 'downloading') return;
+            if (own || dl === 'downloading') return;
             if (dl === 'done') return removeDownload(track);
             download(track).then((ok) => toast(ok ? t('toast.downloaded', { title: track.title }) : t('toast.downloadFailed')));
           }}

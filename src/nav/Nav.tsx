@@ -7,7 +7,7 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 //  - source 'shared': playlist công khai của một người dùng (trên server ZYX), id = id trên server
 export type CollectionPage = {
   type: 'collection';
-  source: 'yt' | 'local' | 'liked' | 'shared' | 'trending' | 'downloads' | 'smart'; // smart: a list that makes itself (id: top / forgotten / fresh) // downloads: every song on the phone (23/12); // trending: top Tháng / Năm cộng dồn (id dạng trending:VN:year)
+  source: 'yt' | 'local' | 'liked' | 'shared' | 'trending' | 'downloads' | 'own' | 'smart'; // own: the user's own music files (28/12) // // smart: a list that makes itself (id: top / forgotten / fresh) // downloads: every song on the phone (23/12); // trending: top Tháng / Năm cộng dồn (id dạng trending:VN:year)
   kind: 'playlist' | 'album';
   id: string;
   title: string;

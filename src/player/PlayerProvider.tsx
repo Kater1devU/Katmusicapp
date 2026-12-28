@@ -1,6 +1,6 @@
 import { isLocalFile } from '../desktop/bridge';
 import React, { createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, Image, View } from 'react-native';
+import { AppState, Image, Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Track } from '../data/mock';
 import { MiniAnchor, Position } from '../theme/types';
@@ -10,7 +10,7 @@ import { bigThumb } from '../components/Cover';
 import { pushWidget } from './widget';
 import { onLeft, onSynced, startSync } from '../data/sync';
 import { getLikedIds, PlayContext, recordPlay, setLastPlaySecs, setLiked as saveLiked } from '../data/db';
-import { localUri } from '../data/downloads';
+import { isOwn, localUri } from '../data/downloads';
 import { Image as ExpoImage } from 'expo-image';
 import { showToast } from '../components/toastBridge';
 import { isOnline, useOffline as useOfflineState } from '../data/net';
@@ -31,6 +31,8 @@ const urlPending = new Map<string, Promise<string>>();
 function resolveUrl(id: string): Promise<string> {
   const local = localUri(id); // bài đã tải về máy: phát thẳng từ file
   if (local) return Promise.resolve(local);
+  // the user's own file, liked or put in a playlist on another device: it is not on this one
+  if (isOwn(id)) return Promise.reject(Object.assign(new Error('own file, not on this device'), { unavailable: true, own: true }));
   const c = urlCache.get(id);
   if (c && Date.now() - c.at < URL_TTL) return Promise.resolve(c.url);
   const pending = urlPending.get(id);
@@ -77,6 +79,9 @@ const AUTOPLAY_KEY = 'zyx:autoplay';
 // Phiên nghe gần nhất (hàng đợi, bài đang phát, đang nghe tới giây nào, trộn/lặp) để mở lại app nghe tiếp
 const SESSION_KEY = 'zyx:session';
 const SESSION_MAX = 300; // lưu tối đa 300 bài quanh bài đang phát
+// Android: the app swiped away while its music service lives on. The page is gone, the JS and the player are not: the same
+// queue comes back with the next page, so the song on screen and the song in the player stay the same one (28/12)
+let kept: { queue: QueueItem[]; index: number; position: number; shuffle: boolean; repeat: Repeat } | null = null;
 type SavedSession = { queue: QueueItem[]; index: number; position: number; shuffle: boolean; repeat: Repeat };
 
 // Thông tin bài cho màn hình khoá / thông báo nhạc chạy nền.
@@ -238,6 +243,48 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   // Canh nhạc bị đứng (xem phần "Lưới an toàn" ở dưới). Khai báo trước load() để load() đặt lại được
   const stallRef = useRef({ t: -1, at: 0 });
+  // ---- Play was asked for and nothing starts (28/12, video: left in the background, a Bluetooth headset connected, opened
+  // again: play, next and seeking all answer, but no song ever starts). The native player had been stopped. It is prepared
+  // again by patches/expo-audio; should it still not start, it is replaced once, and after that the user is told
+  const [playerNo, setPlayerNo] = useState(0);
+  const watch = useRef<{ timer: ReturnType<typeof setTimeout>; again: boolean } | null>(null);
+  const triedAgain = useRef(false);
+  const playerError = useRef('');
+  const loadRef = useRef<(t: QueueItem) => void>(() => {});
+  const unwatch = useCallback(() => {
+    if (watch.current) clearTimeout(watch.current.timer);
+    watch.current = null;
+  }, []);
+  const watchStart = useCallback(
+    (again: boolean, wait = 2500) => {
+      unwatch();
+      if (Platform.OS === 'web') return; // the desktop has a player of its own
+      const timer = setTimeout(() => {
+        watch.current = null;
+        const cur = queueRef.current[indexRef.current];
+        if (!cur || loadingRef.current || failedRef.current || AppState.currentState !== 'active') return;
+        let how = '';
+        try {
+          const p = audio().getPlayer();
+          if (p.playing || p.isBuffering) return;
+          how = `isLoaded=${p.isLoaded} tracks=${p.trackCount} at=${p.currentTime.toFixed(1)}`;
+        } catch (e) {
+          how = String(e).slice(0, 120);
+        }
+        flog(`play was pressed but nothing starts (${how}${playerError.current ? ` · ${playerError.current}` : ''}) → ${again ? 'still nothing with a new player' : 'new player'}`, 'music');
+        if (again) return showToast('player.noStart');
+        const at = progressRef.current;
+        audio().rebuildPlayer();
+        setPlayerNo((n) => n + 1);
+        pendingSeek.current = at > 3 ? { qid: cur.qid, at } : null;
+        triedAgain.current = true;
+        loadRef.current(cur);
+      }, wait);
+      watch.current = { timer, again };
+    },
+    [unwatch]
+  );
+  useEffect(() => unwatch, [unwatch]);
   const loadAtRef = useRef(0); // lúc vừa đưa link vào trình phát (0 = không chờ bài nào nạp)
   const load = useCallback(async (t: QueueItem) => {
     if (!musicSupported) return;
@@ -263,7 +310,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     try {
       // First song while the YouTube player is not analysed yet: the analysis can block the app for 10-15 s on Android.
       // Tell the user first and give the toast a moment to show before the JS thread gets busy (30/11)
-      if (!localUri(t.id) && !ytmusic().hasSession() && !cachedUrl(t.id)) {
+      if (!localUri(t.id) && !isOwn(t.id) && !ytmusic().hasSession() && !cachedUrl(t.id)) {
         showToast('player.firstPrepare');
         flog('chuẩn bị trình phát lần đầu (phân tích player YouTube trên máy)', 'music');
         await new Promise((r) => setTimeout(r, 120));
@@ -279,6 +326,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const beforeUri = before ? cachedUrl(before.id) : null;
       audio().startTrack(t.qid, uri, before && beforeUri ? { key: before.qid, uri: beforeUri } : null);
       loadAtRef.current = Date.now();
+      watchStart(triedAgain.current);
+      triedAgain.current = false;
       skipStreak.current = 0;
       stallRef.current = { t: -1, at: loadAtRef.current };
       // Màn hình khoá / thanh thông báo (Android: cần cái này để nhạc chạy nền lâu dài)
@@ -301,18 +350,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const k = q.findIndex((x) => x.qid === t.qid);
         skipStreak.current += 1;
         const age = !!(e as { ageLimited?: boolean }).ageLimited;
-        flog(`${age ? 'age-limited on YouTube, it needs an account' : 'removed or private on YouTube'}: ${t.title} · src/player/PlayerProvider.tsx load()`, 'music');
+        const own = isOwn(t.id);
+        flog(`${own ? 'own file of another device' : age ? 'age-limited on YouTube, it needs an account' : 'removed or private on YouTube'}: ${t.title} · src/player/PlayerProvider.tsx load()`, 'music');
         // 13/12 (log, a phone in Myanmar on 1.4.0): YouTube answered "UNPLAYABLE · This video is not available" for
         // one well-known song after another, and the app called each of them "removed" and ran through the whole
         // queue. Three different songs in a row are not three removed songs: it is this network. Stop and say so.
-        const blocked = !age && skipStreak.current >= 3;
+        const blocked = !age && !own && skipStreak.current >= 3;
         if (!blocked && q.length > 1 && k >= 0 && skipStreak.current < q.length) {
-          showToast(age ? 'player.ageSkip' : 'player.unavailableSkip');
+          showToast(own ? 'player.ownSkip' : age ? 'player.ageSkip' : 'player.unavailableSkip');
           loadingRef.current = false;
           goToRef.current((k + 1) % q.length);
           return;
         }
-        showToast(age ? 'player.age' : blocked ? 'player.blocked' : 'player.unavailable');
+        showToast(own ? 'player.ownMissing' : age ? 'player.age' : blocked ? 'player.blocked' : 'player.unavailable');
       }
       // Mất mạng: tự chuyển sang bài kế tiếp ĐÃ TẢI VỀ trong hàng đợi (nếu có), không thì báo cho người dùng biết
       if (id === reqId.current && !(await isOnline()) && id === reqId.current) {
@@ -350,6 +400,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
     }
   }, []);
+
+  loadRef.current = load;
 
   // Bấm Bài sau / Bài trước liên tục: giao diện đổi bài ngay, nhưng chỉ nạp nhạc bài cuối cùng khi ngừng bấm ~0,3s.
   // (Trước đây mỗi lần bấm đều nạp bài, ghi lịch sử, đổi màn hình khoá... → bấm nhanh là luồng JS khựng tới 8 giây)
@@ -799,20 +851,32 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (!queueRef.current.length) return; // after signing out the player still holds the last song
-    const p = audio().getPlayer();
-    if (p.playing) p.pause();
-    else p.play();
-  }, [load]);
+    const cur = queueRef.current[indexRef.current];
+    try {
+      const p = audio().getPlayer();
+      if (p.playing) {
+        unwatch();
+        p.pause();
+        return;
+      }
+      p.play();
+      if (cur) audio().showNowPlaying(nowPlayingMeta(cur)); // the service may have been stopped while it was paused
+    } catch (e) {
+      flog(`play: ${String(e).slice(0, 160)}`, 'music');
+    }
+    watchStart(false);
+  }, [load, watchStart, unwatch]);
 
   const pause = useCallback(() => {
     if (!musicSupported) return;
+    unwatch();
     try {
       const p = audio().getPlayer();
       if (!p.playing) return;
       userToggleAt.current = Date.now(); // the app asked for this pause, so it is not logged as "stopped by the system"
       p.pause();
     } catch {}
-  }, []);
+  }, [unwatch]);
 
   // signed out: silence, an empty queue, nothing left to come back to
   useEffect(
@@ -923,6 +987,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setFxResolver(resolveUrl);
     const p = audio().getPlayer();
     const sub = p.addListener('playlistStatusUpdate', (s) => {
+      if (s.playing && !s.isBuffering) {
+        unwatch(); // it plays
+        playerError.current = '';
+      }
+      const err = (s as { error?: { message?: string; code?: number } }).error;
+      if (err) {
+        playerError.current = `${err.code ?? ''} ${err.message ?? ''}`.trim();
+        flog(`player error: ${playerError.current}`, 'music');
+      }
       // Nghe tiếp từ lần trước: bài đã nạp xong thì tua tới chỗ đang nghe dở
       const ps = pendingSeek.current;
       if (ps && s.isLoaded && s.duration > 0 && queueRef.current[indexRef.current]?.qid === ps.qid) {
@@ -1033,7 +1106,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
     });
     return () => sub.remove();
-  }, []);
+  }, [playerNo, unwatch]);
 
   // Trình phát tự đổi bài (hết bài thì sang bài đã xếp sẵn, hoặc bấm Bài trước / Bài sau ở màn hình khoá):
   // app cập nhật theo (bài đang phát, thời gian, màn hình khoá, lịch sử) mà KHÔNG tải lại bài
@@ -1101,6 +1174,36 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   // Mở app: đọc phiên cũ, hiện lại bài đang nghe (đang dừng) + hàng đợi, chưa nạp nhạc cho tới khi bấm phát
   useEffect(() => {
+    const k = kept;
+    kept = null;
+    if (k && musicSupported && Platform.OS !== 'web') {
+      let at = k.position;
+      let live = false;
+      let playing = false;
+      const here = k.queue.findIndex((x) => x.qid === audio().currentTrackKey());
+      try {
+        const p = audio().getPlayer();
+        live = here >= 0 && p.trackCount > 0 && (p.playing || p.isLoaded || p.isBuffering);
+        if (live) at = p.currentTime;
+        playing = live && p.playing;
+      } catch {}
+      const i = live ? here : k.index;
+      audio().renewControls();
+      commitQueue(k.queue, i);
+      shuffleRef.current = k.shuffle;
+      setShuffle(k.shuffle);
+      repeatRef.current = k.repeat;
+      setRepeat(k.repeat);
+      needsLoad.current = !live;
+      resumeAt.current = at;
+      progressRef.current = at;
+      setDuration(k.queue[i].duration);
+      setProgress(at);
+      setIsPlaying(playing);
+      restored.current = true;
+      flog(`the page is back in the same process: ${live ? (playing ? 'still playing' : 'paused') : 'the player was stopped, loads again on play'}`, 'music');
+      return;
+    }
     AsyncStorage.getItem(SESSION_KEY)
       .then((raw) => {
         if (!raw || queueRef.current.length > 0) return; // đã kịp bấm phát bài khác thì thôi
@@ -1129,6 +1232,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(
+    () => () => {
+      if (queueRef.current.length) kept = { queue: queueRef.current, index: indexRef.current, position: needsLoad.current ? resumeAt.current : progressRef.current, shuffle: shuffleRef.current, repeat: repeatRef.current };
+    },
+    []
+  );
   // Ghi lại khi đổi bài / hàng đợi / trộn / lặp, mỗi 10 giây khi đang phát, và khi app chuyển xuống nền
   useEffect(() => {
     saveSession();

@@ -188,6 +188,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
       <Row left={<IconTile name="heart" />} title={t('love.title')} hint={t('love.rowHint')} right={<Chevron />} onPress={() => push({ type: 'love' })} />
       {/* Import playlists from other apps (28/11): Spotify first */}
       <Row left={<IconTile name="download" />} title={t('settings.importSpotify')} right={<Chevron />} onPress={() => push({ type: 'import' })} />
+      <Row left={<IconTile name="phone-portrait" />} title={t('own.add')} hint={t('own.addHint')} right={<Chevron />} onPress={() => push({ type: 'collection', source: 'own', kind: 'playlist', id: 'own', title: t('own.title') })} />
     </Group>
   );
 

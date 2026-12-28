@@ -28,6 +28,9 @@ export const downloadProgress = (id: string) => progress.get(id) ?? 0;
 function fs() {
   return require('expo-file-system') as typeof import('expo-file-system');
 }
+// the user's own files (data/ownMusic.ts) stand in the same table and folder
+export const isOwn = (id: string) => id.startsWith('own_');
+export const musicDir = () => dir();
 function dir() {
   const { Directory, Paths } = fs();
   const d = new Directory(Paths.document, 'downloads');
@@ -132,7 +135,7 @@ async function backfillCovers() {
     if (!(await isOnline())) return;
     let saved = 0;
     for (const t of getDownloadedTracks(500)) {
-      if (!t.thumb || knownCovers().has(coverKey(t.thumb))) continue;
+      if (!t.thumb || isOwn(t.id) || knownCovers().has(coverKey(t.thumb))) continue;
       if (await saveCover(t)) saved++;
       if (saved >= 60) break; // the rest on the next start
     }
@@ -146,7 +149,7 @@ async function backfillCovers() {
 }
 
 export async function download(t: Track): Promise<boolean> {
-  if (plainWeb || busy.has(t.id) || known().has(t.id)) return known().has(t.id);
+  if (plainWeb || isOwn(t.id) || busy.has(t.id) || known().has(t.id)) return known().has(t.id);
   busy.add(t.id);
   emit();
   try {
@@ -196,6 +199,16 @@ export async function download(t: Track): Promise<boolean> {
 }
 
 export function removeDownload(t: Track) {
+  if (isOwn(t.id)) return; // it could not be fetched again: only ownMusic.ts removes it, after asking
+  drop(t);
+}
+export function keepOwn(t: Track, name: string) {
+  known().set(t.id, name);
+  setDownload(t, name);
+  emit();
+}
+export const dropOwn = (t: Track) => drop(t);
+function drop(t: Track) {
   const name = known().get(t.id);
   if (name) {
     try {
@@ -259,7 +272,13 @@ export function useOnlyDownloaded(): boolean {
   );
 }
 export const isDownloaded = (id: string) => known().has(id);
-export const downloadedCount = () => known().size;
+const count = (own: boolean) => {
+  let n = 0;
+  for (const id of known().keys()) if (isOwn(id) === own) n++;
+  return n;
+};
+export const downloadedCount = () => count(false);
+export const ownCount = () => count(true);
 
 // ---- Tải cả album / playlist (nút tải cạnh nút Phát ở trang danh sách bài — Tyson 21/11) ----
 // Chạy ở đây (ngoài màn hình) nên rời trang vẫn tải tiếp. Tải 2 bài cùng lúc, bài nào lỗi thì bỏ qua và đếm lại.
@@ -269,9 +288,25 @@ const batches = new Map<string, Batch>();
 export function batchOf(key: string): Batch | null {
   return batches.get(key) ?? null;
 }
+// for ownMusic.ts, which copies instead of downloading
+export function beginBatch(key: string, total: number): boolean {
+  if (plainWeb || batches.has(key)) return false;
+  batches.set(key, { done: 0, failed: 0, total, cancelled: false });
+  emit();
+  return true;
+}
+export function stepBatch(key: string, ok: boolean) {
+  const b = batches.get(key);
+  if (b) ok ? b.done++ : b.failed++;
+  emit();
+}
+export function endBatch(key: string) {
+  batches.delete(key);
+  emit();
+}
 export async function downloadAll(key: string, tracks: Track[], label: string) {
   if (plainWeb || batches.has(key)) return;
-  const todo = tracks.filter((t) => !known().has(t.id));
+  const todo = tracks.filter((t) => !known().has(t.id) && !isOwn(t.id));
   if (!todo.length) return;
   const b: Batch = { done: 0, failed: 0, total: todo.length, cancelled: false };
   batches.set(key, b);
@@ -306,7 +341,7 @@ export function cancelBatch(key: string) {
 export function removeAll(tracks: Track[]) {
   let n = 0;
   for (const t of tracks) {
-    if (!known().has(t.id)) continue;
+    if (!known().has(t.id) || isOwn(t.id)) continue;
     removeDownload(t);
     n++;
   }

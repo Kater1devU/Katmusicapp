@@ -108,6 +108,7 @@ export function getPlayer(): AudioPlaylist {
         pl.playbackRate = rate;
       } catch {}
     }
+    if (loopOne) pl.loop = 'single';
     // Trình phát tự đổi bài (hết bài, hoặc bấm nút ở màn hình khoá): báo cho app
     pl.addListener('trackChanged', ({ currentIndex }) => {
       const key = keys[currentIndex];
@@ -149,8 +150,27 @@ export function releaseForReload() {
     p.pause();
   } catch {}
   try {
-    (p as unknown as { remove?: () => void }).remove?.();
+    p.destroy(); // a list has no remove() without a number: until 28/12 that threw here and the native player stayed
   } catch {}
+  try {
+    (p as unknown as { release?: () => void }).release?.();
+  } catch {}
+}
+// The player does not start any more, whatever is pressed (28/12, phone left in the background, then a Bluetooth headset):
+// throw it away and make a new one. The caller loads the song again and listens to the new one
+export function rebuildPlayer() {
+  releaseForReload();
+  keys = [];
+  uris = [];
+  currentKey = null;
+  lockScreenOn = false;
+  getPlayer();
+}
+// which song the player is at (it may have gone on by itself while the app's page was closed)
+export const currentTrackKey = () => currentKey;
+// The app's page was closed and opened again in the same process: the service behind the controls may be gone
+export function renewControls() {
+  lockScreenOn = false;
 }
 
 export function startTrack(key: string, uri: string, prev?: { key: string; uri: string } | null) {

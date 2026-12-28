@@ -7,7 +7,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GlassScroll } from '../components/glass/scrollContext';
 import { checkNetwork, useBackOnline, useOffline } from '../data/net';
 import { getKept, keep } from '../data/keptCollections';
-import { batchOf, cancelBatch, downloadAll, downloadProgress, downloadState, isDownloaded, removeAll, setOnlyDownloaded, useDownloadVersion, useOnlyDownloaded, type DownloadState } from '../data/downloads';
+import { canPickFolder, getOwnTracks } from '../data/ownMusic';
+import { ART } from '../components/blockArt';
+import { useAddOwn } from '../components/useAddOwn';
+import { PopButton } from '../components/PopKit';
+import { batchOf, cancelBatch, downloadAll, downloadProgress, downloadState, isDownloaded, isOwn, removeAll, setOnlyDownloaded, useDownloadVersion, useOnlyDownloaded, type DownloadState } from '../data/downloads';
 import Svg, { Circle } from 'react-native-svg';
 import { Stagger } from '../components/Stagger';
 import { loadTrendingSummed, parseTrendingId } from '../data/trending';
@@ -93,8 +97,12 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       const list = getSmartTracks(page.id as SmartId);
       return { rows: list, info: { title: page.title, subtitle: `${t('col.songs', { n: list.length })} · ${t('smart.daily')}`, thumb: list[0]?.thumb }, isPublic: false };
     }
+    if (page.source === 'own') {
+      const list = getOwnTracks();
+      return { rows: list, info: { title: t('own.title'), subtitle: t('col.songs', { n: list.length }), thumb: undefined }, isPublic: false };
+    }
     if (page.source === 'downloads') {
-      const list = getDownloadedTracks(5000);
+      const list = getDownloadedTracks(5000).filter((x) => !isOwn(x.id));
       return { rows: list, info: { title: t('offline.downloaded'), subtitle: t('col.songs', { n: list.length }), thumb: undefined }, isPublic: false };
     }
     if (page.source === 'liked') {
@@ -196,7 +204,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
 
   // Liked Songs / playlist tự tạo: đọc từ máy, tự cập nhật khi dữ liệu đổi
   useEffect(() => {
-    if (page.source !== 'liked' && page.source !== 'local' && page.source !== 'downloads' && page.source !== 'smart') return;
+    if (page.source !== 'liked' && page.source !== 'local' && page.source !== 'downloads' && page.source !== 'own' && page.source !== 'smart') return;
     if (firstRead.current) {
       firstRead.current = false; // just read above
       return;
@@ -212,6 +220,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const ctx = useMemo<PlayContext>(() => {
     if (page.source === 'liked') return { kind: 'liked', id: 'liked', title: t('home.liked') };
     if (page.source === 'downloads') return { kind: 'mix', id: 'downloads', title: t('offline.downloaded') };
+    if (page.source === 'own') return { kind: 'mix', id: 'own', title: t('own.title') };
     if (page.source === 'smart') return { kind: 'mix', id: `smart:${page.id}`, title: page.title, thumb: info.thumb };
     if (page.source === 'local') return { kind: 'local', id: page.id, title: info.title, thumb: info.thumb };
     if (page.source === 'shared') return { kind: 'shared', id: page.id, title: info.title, thumb: info.thumb };
@@ -231,9 +240,11 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   );
 
   const local = page.source === 'local';
+  const mine = page.source === 'own'; // the round button that downloads everywhere else adds files here
+  const addOwnMusic = useAddOwn();
   // pages with no picture of their own: a colour and an icon
-  const tint: [string, string] | null = page.source === 'liked' || page.source === 'downloads' ? (isMinimal() ? [skinMode.look.tonal, skinMode.look.tonal] : page.source === 'liked' ? ['#5B3CC4', '#8E6CF0'] : ['#1F7A5C', '#3FA883']) : null;
-  const tintIcon = page.source === 'downloads' ? 'arrow-down' : 'heart';
+  const tint: [string, string] | null = page.source === 'liked' || page.source === 'downloads' || page.source === 'own' ? (isMinimal() ? [skinMode.look.tonal, skinMode.look.tonal] : page.source === 'liked' ? ['#5B3CC4', '#8E6CF0'] : page.source === 'own' ? ['#1F5FA8', '#3F8FDC'] : ['#1F7A5C', '#3FA883']) : null;
+  const tintIcon = page.source === 'own' ? 'phone-portrait' : page.source === 'downloads' ? 'arrow-down' : 'heart';
   const yt = page.source === 'yt';
   const isAlbum = yt && page.kind === 'album';
 
@@ -260,6 +271,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       sheet.toast(t('col.dlStopped'));
       return;
     }
+    if (mine) return addOwnMusic();
     if (allDl) {
       sheet.openConfirm({ title: t('col.dlRemoveTitle'), sub: t('popup.dlMsg', { n: String(dlCount) }), covers: allRows.slice(0, 40).map((r) => r.thumb), keep: t('popup.keepThem'), ok: t('popup.remove'), danger: true, onOk: () => removeAll(allRows) });
       return;
@@ -309,7 +321,9 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       actions.push({ label: t('sheet.share'), icon: 'share-outline', run: () => void Share.share({ message: `${info.title}\n${url}\n${t('share.inZyx')} ${ytLink(page.kind, page.id)}` }).catch(() => {}) });
       if (info.owner?.id) actions.push({ label: t('sheet.goArtist'), icon: 'person-outline', run: openOwner });
     }
+    if (mine) actions.push({ label: t('own.add'), icon: 'add-circle-outline', keepOpen: canPickFolder, run: () => addOwnMusic() });
     if (local) {
+      actions.push({ label: t('own.addHere'), icon: 'phone-portrait-outline', keepOpen: canPickFolder, run: () => addOwnMusic(page.id) });
       actions.push({ label: t('col.rename'), icon: 'pencil-outline', keepOpen: true, run: rename });
       actions.push({ label: t('col.changeCover'), icon: 'image-outline', run: changeCover });
       if (info.cover) actions.push({ label: t('col.removeCover'), icon: 'close-circle-outline', run: removeCover });
@@ -403,8 +417,8 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           {() => <>{toon ? <ToonFill radius={20} snow={0} edge={4} /> : null}<Ionicons name={mat && az ? 'checkmark' : 'swap-vertical'} size={19} color={az ? accentText : text} /></>}
         </Tap>
         {/* Download the whole list: not yet → arrow; running → spinner (tap to stop); all in → green (tap to remove) */}
-        <Tap kind="button" radius={20} shadow="fill" onPress={onDownloadAll} disabled={!allRows.length} accessibilityLabel={batch ? `${t('col.dlStop')} ${batch.done + batch.failed}/${batch.total}` : t(allDl ? 'col.dlDone' : 'col.dlAll')} style={[styles.round40, chipSkin(allDl), { borderRadius: flat ? 13 : 20, opacity: allRows.length ? 1 : 0.4 }]}>
-          {() => <>{toon ? <ToonFill radius={20} snow={0} edge={4} /> : null}{batch ? <ActivityIndicator size="small" color={accentText} /> : <Ionicons name={allDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={21} color={allDl && !flat ? DL_GREEN : text} />}</>}
+        <Tap kind="button" radius={20} shadow="fill" onPress={onDownloadAll} disabled={!mine && !allRows.length} accessibilityLabel={mine && !batch ? t('own.add') : batch ? `${t('col.dlStop')} ${batch.done + batch.failed}/${batch.total}` : t(allDl ? 'col.dlDone' : 'col.dlAll')} style={[styles.round40, chipSkin(allDl), { borderRadius: flat ? 13 : 20, opacity: allRows.length ? 1 : 0.4 }]}>
+          {() => <>{toon ? <ToonFill radius={20} snow={0} edge={4} /> : null}{batch ? <ActivityIndicator size="small" color={accentText} /> : <Ionicons name={mine ? 'add-circle' : allDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={21} color={allDl && !flat ? DL_GREEN : text} />}</>}
         </Tap>
       </View>
     </>
@@ -458,8 +472,8 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           radius={ROUND_R}
           shadow="fill"
           onPress={onDownloadAll}
-          disabled={!allRows.length}
-          accessibilityLabel={t(allDl ? 'col.dlDone' : batch ? 'col.dlStop' : 'col.dlAll')}
+          disabled={!mine && !allRows.length}
+          accessibilityLabel={t(mine && !batch ? 'own.add' : allDl ? 'col.dlDone' : batch ? 'col.dlStop' : 'col.dlAll')}
           style={[styles.roundBtn, { borderRadius: ROUND_R }, gs, allDl && { borderWidth: 1.5, borderColor: DL_GREEN }, { opacity: allRows.length ? 1 : 0.4 }]}
         >
           {(p) => (
@@ -471,7 +485,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
               <Text style={{ color: text, fontSize: 11, fontWeight: '700' }}>{`${batch.done + batch.failed}/${batch.total}`}</Text>
             </>
           ) : (
-            <Ionicons name={allDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={26} color={allDl && !flat ? DL_GREEN : text} />
+            <Ionicons name={mine ? 'add-circle' : allDl ? 'arrow-down-circle' : 'arrow-down-circle-outline'} size={26} color={allDl && !flat ? DL_GREEN : text} />
           )}
           </>
           )}
@@ -491,7 +505,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   );
   const statusBlock = (
     <>
-      {onlyDl && allRows.length > 0 && page.source !== 'downloads' && (
+      {onlyDl && allRows.length > 0 && page.source !== 'downloads' && !mine && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, alignSelf: 'center' }}>
           <Ionicons name="arrow-down-circle" size={18} color={accentText} />
           <Text style={{ color: textSecondary, fontSize: 13 }}>{t(offlineNow ? 'offline.banner' : 'col.onlyDownloaded')}</Text>
@@ -509,9 +523,15 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           <Text style={{ color: textSecondary }}>{t(offlineNow ? 'offline.section' : 'common.loadFailed')}</Text>
         </Tap>
       )}
+      {mine && !batch && allRows.length === 0 && (
+        <PopButton height={52} style={{ alignSelf: 'center', marginTop: 24, paddingHorizontal: 22 }} accessibilityLabel={t('own.add')} onPress={() => addOwnMusic()} icon={<Ionicons name="add" size={24} color={text} />} label={t('own.add')} />
+      )}
+      {mine && batch && (
+        <Text style={{ color: text, fontSize: 14, fontWeight: '700', marginTop: 18, textAlign: 'center' }}>{t('own.progress', { n: batch.done + batch.failed, total: batch.total })}</Text>
+      )}
       {status === 'done' && rows.length === 0 && (
         <Text style={{ color: textSecondary, marginTop: 24, textAlign: 'center' }}>
-          {t(page.source === 'downloads' ? 'offline.none' : onlyDl && allRows.length > 0 ? 'col.noneDownloaded' : local ? 'col.emptyLocal' : page.source === 'liked' ? 'col.emptyLiked' : 'col.empty')}
+          {t(mine ? 'own.empty' : page.source === 'downloads' ? 'offline.none' : onlyDl && allRows.length > 0 ? 'col.noneDownloaded' : local ? 'col.emptyLocal' : page.source === 'liked' ? 'col.emptyLiked' : 'col.empty')}
         </Text>
       )}
     </>
@@ -537,6 +557,8 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             <View style={[{ width: coverSide, height: coverSide, borderRadius: toon ? 20 : flat ? 34 : 14, borderCurve: toon ? 'circular' : 'continuous', overflow: 'hidden', backgroundColor: !info.thumb && tint ? tint[0] : surface }, theme.colors.glassTint === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' } : null]}>
               {info.thumb ? (
               <SmartImage url={info.thumb} size={Math.round(coverSide * PixelRatio.get())} style={StyleSheet.absoluteFill} />
+            ) : mine ? (
+              <Image source={ART.own} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
             ) : tint ? (
               <LinearGradient colors={tint} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
                 <Ionicons name={tintIcon} size={Math.round(coverSide * 0.46)} color={isMinimal() ? text : 'rgba(255,255,255,0.9)'} />

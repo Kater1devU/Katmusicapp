@@ -628,6 +628,11 @@ export function getDownloadedTracks(limit = 200): Track[] {
       .map(rowToTrack)
   );
 }
+export const getTrackById = (id: string): Track | null =>
+  safe(null, (d) => {
+    const r = d.getFirstSync<TrackRow>('SELECT * FROM tracks WHERE id = ?', [id]);
+    return r ? rowToTrack(r) : null;
+  });
 export function setDownload(t: Track, file: string | null) {
   safe(undefined, (d) => {
     if (file) {
