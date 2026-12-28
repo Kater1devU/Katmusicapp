@@ -38,7 +38,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { BALLOON, BOAT, CART, DANCE, DISCO, STRIP } from './blockPlayersData';
 import { CartScene, DancersBox, DiscoScene } from './BlockScenes';
 import { LakeScene, SkyScene } from './BlockTrips';
-import { INK, Lettering, MAX_FONT, Px, useLook, useWords } from './lettering';
+import { AFTER, INK, Lettering, MAX_FONT, Px, useLook, useWords } from './lettering';
 
 const A = {
   disc: require('../../assets/players/disc.webp'),
@@ -183,7 +183,7 @@ function useSung(k: Common) {
       let i = -1;
       for (let j = 0; j < lines.length; j++) {
         const lt = lines[j].t;
-        if (lt != null && lt <= at + 0.15) i = j;
+        if (lt != null && lt <= at + 0.25) i = j;
         else if (lt != null) break;
       }
       setLine(i >= 0 ? (lines[i].text ?? '').trim() : '');
@@ -200,7 +200,7 @@ export function Sung({ k, style, size = 22 }: { k: Common; style: ViewStyle; siz
   if (!line) return null;
   return (
     <Pressable onPress={() => k.setBook(true)} accessibilityLabel={k.t('player.openLyrics')} style={[{ alignItems: 'center' }, style]}>
-      <Animated.View key={line} entering={L.enter ?? FadeInUp.duration(220)} exiting={FadeOut.duration(140)} style={[styles.sung, L.box]}>
+      <Animated.View key={line} entering={L.enter ?? FadeInUp.duration(220).delay(AFTER)} exiting={FadeOut.duration(AFTER - 10)} style={[styles.sung, L.box]}>
         {L.deco === 'planks' ? <Image source={A.planks} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: 0.8 }]} /> : null}
         {L.deco === 'cloud' ? <><View style={[styles.puff, { left: '14%', width: '38%', top: -7 }]} /><View style={[styles.puff, { right: '12%', width: '46%', bottom: -7 }]} /></> : null}
         <Px as="line" size={size} numberOfLines={2} style={{ textAlign: 'center' }}>{line}</Px>

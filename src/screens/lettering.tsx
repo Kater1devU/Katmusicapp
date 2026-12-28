@@ -30,11 +30,14 @@ type Look = {
   words: number; // the face's size in the full lyrics
 };
 
+// The line before leaves first, then the next one comes: both at once lay over each other, unreadable for a moment at every
+// line, worst on the balloon's white clouds (28/12)
+export const AFTER = 110;
 // a tube that is switched on stutters
-const STUTTER = new Keyframe({ 0: { opacity: 0 }, 12: { opacity: 1 }, 24: { opacity: 0.25 }, 38: { opacity: 0.95 }, 52: { opacity: 0.45 }, 66: { opacity: 1 }, 100: { opacity: 1 } }).duration(380);
-const RUSH = new Keyframe({ 0: { opacity: 0, transform: [{ translateX: 70 }] }, 60: { opacity: 1, transform: [{ translateX: -5 }] }, 100: { opacity: 1, transform: [{ translateX: 0 }] } }).duration(260);
-const POP = new Keyframe({ 0: { opacity: 0, transform: [{ scale: 0.8 }] }, 60: { opacity: 1, transform: [{ scale: 1.06 }] }, 100: { opacity: 1, transform: [{ scale: 1 }] } }).duration(260);
-const FLOAT = new Keyframe({ 0: { opacity: 0, transform: [{ translateY: 12 }] }, 100: { opacity: 1, transform: [{ translateY: 0 }] } }).duration(420);
+const STUTTER = new Keyframe({ 0: { opacity: 0 }, 12: { opacity: 1 }, 24: { opacity: 0.25 }, 38: { opacity: 0.95 }, 52: { opacity: 0.45 }, 66: { opacity: 1 }, 100: { opacity: 1 } }).duration(380).delay(AFTER);
+const RUSH = new Keyframe({ 0: { opacity: 0, transform: [{ translateX: 70 }] }, 60: { opacity: 1, transform: [{ translateX: -5 }] }, 100: { opacity: 1, transform: [{ translateX: 0 }] } }).duration(260).delay(AFTER);
+const POP = new Keyframe({ 0: { opacity: 0, transform: [{ scale: 0.8 }] }, 60: { opacity: 1, transform: [{ scale: 1.06 }] }, 100: { opacity: 1, transform: [{ scale: 1 }] } }).duration(260).delay(AFTER);
+const FLOAT = new Keyframe({ 0: { opacity: 0, transform: [{ translateY: 12 }] }, 100: { opacity: 1, transform: [{ translateY: 0 }] } }).duration(300).delay(AFTER);
 
 const PINK = '#FF2FB4';
 const CYAN = '#18C4FF';
