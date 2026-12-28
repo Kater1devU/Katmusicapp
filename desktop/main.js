@@ -22,6 +22,10 @@ else if (app.isPackaged) {
   } catch {}
 }
 app.disableDomainBlockingFor3DAPIs(); // the graphics driver restarted: the page may use it again, instead of staying black
+// Covered by another window (a game) the page stops drawing (src/desktop/frames.ts), but its clocks keep their pace: they
+// bring the next song
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.setAppUserModelId('com.kat.music.desktop'); // the name on Windows' own media controls
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -190,7 +194,7 @@ function open() {
     minHeight: 640,
     backgroundColor: '#0E0B1A',
     icon: path.join(__dirname, 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, additionalArguments: [`--kat-data=${DATA}`, `--kat-version=${app.getVersion()}`] },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', additionalArguments: [`--kat-data=${DATA}`, `--kat-version=${app.getVersion()}`] },
   });
   win.on('close', () => {
     try {

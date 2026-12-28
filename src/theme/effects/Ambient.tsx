@@ -11,6 +11,7 @@ import Animated, { Easing, makeMutable, useAnimatedStyle, useDerivedValue, useFr
 // mỗi lần đồng hồ nhảy mới vẽ lại, nên đỡ được 1/2 đến 3/4 công vẽ mà mắt không thấy khác
 const sharedClock = makeMutable(0);
 const slowClock = makeMutable(0);
+const SLOW = isPaced() ? 27 : 31; // a computer's frames come 14 ms apart (desktop/frames.ts): two of them, not three
 const clockBase = makeMutable(-1);
 // Lớp hiệu ứng có đang chạy không (mở Player / app ở nền: dừng vẽ nhưng VẪN giữ lớp, mở lại không phải dựng từ đầu)
 const RunningContext = createContext(true);
@@ -23,7 +24,7 @@ function useAmbientClock(_slow = false) {
     if (clockBase.value < 0) clockBase.value = f.timestamp;
     const t = f.timestamp - clockBase.value;
     if (t - sharedClock.value >= 15 || t < sharedClock.value) sharedClock.value = t;
-    if (t - slowClock.value >= 31 || t < slowClock.value) slowClock.value = t;
+    if (t - slowClock.value >= SLOW || t < slowClock.value) slowClock.value = t;
   }, running);
   useEffect(() => {
     cb.setActive(running);
@@ -42,6 +43,7 @@ import { smokeShader } from './smoke';
 import { useLove } from '../../data/love';
 import { MotionSprite } from '../../components/MotionSprite';
 import { useFullClock } from '../../player/fullClock';
+import { isPaced } from '../../desktop/frames';
 import { ACTOR_FRAMES, LEAVES, SCENE_DATA, WATER } from './blocksScenes';
 import { BLOCKS_NIGHT_BASE, BLOCKS_PARTS, blocksLayout, blocksPicture, blocksScene, type BlocksSceneId, FIRE_COLORS, fireLevel, IH, IW } from './blocks';
 import { isPhonk, PhonkActors, PhonkLights } from './PhonkFx';

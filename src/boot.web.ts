@@ -1,4 +1,5 @@
 // The computer version (desktop/) and the page opened in a browser: the drawing library has to be loaded before the app
+import './desktop/frames'; // first: what comes after keeps the browser's own frames otherwise
 import { registerRootComponent } from 'expo';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
 import { LITE } from './data/lite';

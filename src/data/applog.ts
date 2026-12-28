@@ -368,7 +368,7 @@ export function installAppLog() {
     requestAnimationFrame(loop);
   };
   const startRaf = () => {
-    if (rafOn) return;
+    if (rafOn || Platform.OS === 'web') return; // a computer: a frame of its own all the time, for nothing (28/12)
     rafOn = true;
     last = 0;
     requestAnimationFrame(loop);

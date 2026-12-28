@@ -15,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useScreenSize } from './ScreenSize';
+import { isPaced } from '../desktop/frames';
 
 // ScrollView hỗ trợ kéo thả đa ngón:
 //  - Ngón thứ nhất (giữ lâu trên một ô) giữ thẻ đang kéo.
@@ -27,6 +28,7 @@ import { useScreenSize } from './ScreenSize';
 // trung điểm của mọi ngón, nên không thể tách "ngón giữ" và "ngón cuộn".
 // Ở đây ta đọc từng ngón riêng qua touch events của Gesture Handler (theo id).
 
+const PACED = isPaced();
 const EDGE = 110; // ngón cách mép màn hình bao nhiêu px thì bắt đầu tự cuộn
 const MAX_SPEED = 16; // px mỗi 16ms
 const FLING_MIN_VELOCITY = 0.05; // px/ms, chậm hơn mức này thì thả là dừng luôn
@@ -231,7 +233,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
     }
   );
 
-  useFrameCallback((info) => {
+  const frames = useFrameCallback((info) => {
     // Đo vận tốc của ngón cuộn: nếu ngón dừng lại trước khi nhấc lên thì vận tốc về 0, không trôi
     if (scrollerId.value >= 0) {
       const dt = Math.max(1, info.timeSincePreviousFrame ?? 16);
@@ -254,7 +256,18 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
     if (next === scrollY.value) return;
     scrollY.value = next;
     scrollTo(scrollRef, 0, next, false);
-  });
+  }, !PACED);
+  // a computer: only while something is dragged. It kept the whole page awake on every frame, for nothing (28/12)
+  const { setActive } = frames;
+  if (PACED)
+    // the same for the whole run of the app
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useAnimatedReaction(
+      () => trackedId.value >= 0 || scrollerId.value >= 0,
+      (on, was) => {
+        if (on !== was) scheduleOnRN(setActive, on);
+      }
+    );
 
   const ownNative = useNativeGesture({ delaysChildPressedState: false });
   const combined = useSimultaneousGestures(manual, nativeGesture ?? ownNative);

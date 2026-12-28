@@ -14,6 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../theme/ThemeProvider';
 import { computeSlots, Geometry, GridResult, moveId, slotIndexAt } from './gridLayout';
 import { useReorderContext } from './ReorderableScrollView';
+import { desktop } from '../desktop/bridge';
 import { useScreenSize } from './ScreenSize';
 
 // Danh sách/lưới kéo thả đổi thứ tự. Phải nằm trong ReorderableScrollView.
@@ -25,6 +26,7 @@ import { useScreenSize } from './ScreenSize';
 //    chạm vào màn hình để cuộn không làm thẻ bị giật.
 //  - JS thread chỉ được gọi khi thả tay xong (onReorder).
 
+const MOUSE = !!desktop;
 const LONG_PRESS_MS = 300;
 const CARD_INSET = 8; // thẻ nổi lớn hơn ô gốc mỗi phía bấy nhiêu px
 const MOVE_SPRING = { damping: 20, stiffness: 220, mass: 1, overshootClamping: true }; // các ô trượt chừa chỗ / thẻ vừa thả bay vào ô
@@ -190,6 +192,13 @@ export function Reorderable<T extends { id: string }>({
   const windowed = windowedProp && columns === 1 && !!estimatedHeight;
   // declared before the worklets below that capture setDragging
   const [dragging, setDragging] = useState<string | null>(null);
+  // a mouse that lets go of what it dragged also counts as a click there: a song moved in the queue began to play (28/12)
+  useEffect(() => {
+    if (!MOUSE || !dragging) return;
+    const no = (e: Event) => e.stopImmediatePropagation();
+    window.addEventListener('click', no, true);
+    return () => void setTimeout(() => window.removeEventListener('click', no, true), 60);
+  }, [dragging]);
   const [chunk, setChunk] = useState(0);
   const { candidateId, trackedId, cancelled, fingerX, fingerY, scrollY } = useReorderContext();
 
@@ -311,7 +320,7 @@ export function Reorderable<T extends { id: string }>({
     dragY.value = rect.y;
     dragId.value = id;
     activeId.value = id;
-    if (windowed) scheduleOnRN(setDragging, id); // keep this row mounted even when it is dragged far away
+    if (windowed || MOUSE) scheduleOnRN(setDragging, id); // keep this row mounted even when it is dragged far away
     lift.value = withTiming(1, { duration: 120 });
     scale.value = withSpring(liftLook?.scale ?? (columns === 1 ? LIST_LIFT_SCALE : LIFT_SCALE), LIFT_SPRING);
   };
@@ -353,7 +362,7 @@ export function Reorderable<T extends { id: string }>({
       const finalOrder = cancelled.value ? base : hypOrder.value;
       hypOrder.value = finalOrder;
       dragId.value = null; // từ đây ô tự trượt từ chỗ ngón tay vào đúng ô của nó
-      if (windowed) scheduleOnRN(setDragging, null);
+      if (windowed || MOUSE) scheduleOnRN(setDragging, null);
       scale.value = withSpring(1, LIFT_SPRING);
       lift.value = withTiming(0, { duration: 260 }, (finished) => {
         if (finished && dragId.value === null) activeId.value = null;

@@ -5,10 +5,17 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { makeMutable, useFrameCallback } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { getPace, isPaced, onPace } from '../desktop/frames';
 
 const clock = makeMutable(0); // ms
 const base = makeMutable(-1);
 const watch = makeMutable({ last: -1, from: 0, seen: 0, bad: 0, told: false });
+// a computer gives fewer frames on purpose while another window is in front: that is not a slow machine
+const fewer = makeMutable(false);
+if (isPaced())
+  onPace(() => {
+    fewer.value = getPace() === 'behind' || getPace() === 'hidden';
+  });
 
 // characters as plain pictures: for the rest of this run of the app, once drawing them live has proved too much
 let plain = false;
@@ -37,7 +44,7 @@ export function useFullClock(running = true) {
     w.last = t;
     clock.value = t;
     if (w.told) return;
-    if (dt > 900) {
+    if (dt > 900 || fewer.value) {
       // the clock was stopped (app in the background, another page): start measuring afresh
       w.from = t;
       w.seen = 0;

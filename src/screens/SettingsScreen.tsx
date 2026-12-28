@@ -1,5 +1,6 @@
 import { useSync } from '../data/sync';
 import { LITE, setLite } from '../data/lite';
+import { getAllFrames, isPaced, onPace, setAllFrames } from '../desktop/frames';
 import { showToast } from '../components/toastBridge';
 import { desktop } from '../desktop/bridge';
 import { skinMode, mono } from '../theme/skin';
@@ -12,7 +13,7 @@ import { GlassScroll } from '../components/glass/scrollContext';
 import { updateProfile, useProfile } from '../data/profile';
 import { ProfileEditSheet } from '../components/ProfileEditSheet';
 import { fxLogText } from '../player/fxEngine';
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { setShake, useShake } from '../player/shake';
 import { katLock, setCoverAccent, setEvenLoud, setLockDisc, useCoverAccent, useEvenLoud, useLockDisc } from '../player/lockDisc';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
@@ -109,6 +110,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const heroSub = streak.current > 0 ? t('settings.streakDays', { n: streak.current }) : `#${profile.tag}`;
   const accountCard = <ProfileHero name={heroName} sub={heroSub} avatar={avatar} onOpen={() => requestTab('library')} onEdit={() => setEditOpen(true)} />;
   const sync = useSync();
+  const allFrames = useSyncExternalStore(onPace, getAllFrames);
   const syncRow = (
     <>
       <Group label="" color={GROUP_COLORS.sky} style={{ marginTop: 8 }} bare>
@@ -165,6 +167,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
           right={<Seg options={LANGUAGES.map((l) => l.id)} value={theme.language} onSelect={setLanguage} labels={Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]))} />}
         />
         <Row left={<IconTile name="leaf" />} title={t('settings.lite')} hint={t(LITE ? 'settings.liteOnHint' : 'settings.liteHint')} right={<Toggle value={LITE} onChange={askLite} />} />
+        {isPaced() && !LITE && <Row left={<IconTile name="speedometer" />} title={t('settings.allFrames')} hint={t('settings.allFramesHint')} right={<Toggle value={allFrames} onChange={setAllFrames} />} />}
       </Group>
     </View>
   );
