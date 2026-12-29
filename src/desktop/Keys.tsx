@@ -7,6 +7,15 @@ import { useNav, useNavStack } from '../nav/Nav';
 import { desktop } from './bridge';
 import { startVolume, stepVolume, toggleMute } from './volume';
 
+// A page that has its own use for the plain keys while it is on top (Shorts: ↑ ↓ and space). true: it took this one
+let taker: ((e: KeyboardEvent) => boolean) | null = null;
+export function takeKeys(f: (e: KeyboardEvent) => boolean) {
+  taker = f;
+  return () => {
+    if (taker === f) taker = null;
+  };
+}
+
 export function DesktopKeys() {
   const p = usePlayerPick('togglePlay', 'next', 'prev');
   useEffect(startVolume, []);
@@ -27,7 +36,13 @@ export function DesktopKeys() {
         stepVolume(e.code === 'ArrowUp' ? 0.05 : -0.05); // held down, it goes on
         return;
       }
-      if (typing || e.repeat) return;
+      if (typing) return;
+      if (!e.ctrlKey && !e.altKey && !e.metaKey && taker?.(e)) {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        return;
+      }
+      if (e.repeat) return;
       if (e.code === 'Space') {
         e.preventDefault(); // also keeps the button that was clicked last from being pressed again
         (document.activeElement as HTMLElement | null)?.blur?.();

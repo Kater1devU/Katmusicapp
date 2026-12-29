@@ -14,6 +14,7 @@ import { useProfile } from '../data/profile';
 import { useStreak } from '../data/streak';
 import { useFrame } from '../data/frames';
 import { useT } from '../i18n';
+import { useShortsOn } from '../music/shorts';
 import { useNav, useNavStack, type Page } from '../nav/Nav';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -28,6 +29,7 @@ export function Sidebar({ width, tab, onChange }: { width: number; tab: TabId; o
   const stack = useNavStack();
   const top = stack[stack.length - 1];
   const dbv = useDbVersion();
+  const shortsOn = useShortsOn();
   const profile = useProfile();
   const streak = useStreak();
   const frame = useFrame();
@@ -54,21 +56,29 @@ export function Sidebar({ width, tab, onChange }: { width: number; tab: TabId; o
   };
   const lit = dark ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.08)';
   const openId = top && 'id' in top ? top.id : null;
+  const tabRow = (id: (typeof TABS)[number]) => {
+    const on = tab === id && !stack.length;
+    return (
+      <Tap key={id} kind="row" radius={10} onPress={() => onChange(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(`tab.${id}`)} style={[styles.tab, small && styles.mid, on && { backgroundColor: lit }]}>
+        <DockGlyph id={id} size={22} color={on ? c.accentText : c.text} />
+        {!small && <Text style={{ color: on ? c.accentText : c.text, fontSize: 15, fontWeight: '600' }}>{t(`tab.${id}`)}</Text>}
+      </Tap>
+    );
+  };
   return (
     <View style={[styles.bar, { width, backgroundColor: dark ? 'rgba(14,9,28,0.62)' : 'rgba(255,255,255,0.62)', borderRightColor: c.border }]}>
       <View style={{ height: 58, justifyContent: 'center', alignItems: small ? 'center' : 'flex-start', paddingHorizontal: small ? 0 : 20 }}>
         <Pic source={KAT} accessibilityLabel="Kat" resizeMode="contain" style={{ width: small ? 48 : 64, height: small ? 18 : 24 }} />
       </View>
       <View style={{ paddingHorizontal: 10, gap: 2 }}>
-        {TABS.map((id) => {
-          const on = tab === id && !stack.length;
-          return (
-            <Tap key={id} kind="row" radius={10} onPress={() => onChange(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(`tab.${id}`)} style={[styles.tab, small && styles.mid, on && { backgroundColor: lit }]}>
-              <DockGlyph id={id} size={22} color={on ? c.accentText : c.text} />
-              {!small && <Text style={{ color: on ? c.accentText : c.text, fontSize: 15, fontWeight: '600' }}>{t(`tab.${id}`)}</Text>}
-            </Tap>
-          );
-        })}
+        {TABS.slice(0, 3).map(tabRow)}
+        {shortsOn ? (
+          <Tap kind="row" radius={10} onPress={() => top?.type === 'shorts' || open({ type: 'shorts' })} accessibilityRole="tab" accessibilityState={{ selected: top?.type === 'shorts' }} accessibilityLabel={t('home.section.shorts')} style={[styles.tab, small && styles.mid, top?.type === 'shorts' && { backgroundColor: lit }]}>
+            <Ionicons name="film-outline" size={21} color={top?.type === 'shorts' ? c.accentText : c.text} />
+            {!small && <Text style={{ color: top?.type === 'shorts' ? c.accentText : c.text, fontSize: 15, fontWeight: '600' }}>{t('home.section.shorts')}</Text>}
+          </Tap>
+        ) : null}
+        {tabRow('settings')}
       </View>
       <View style={[styles.head, small && styles.mid]}>
         {!small && <Text style={{ flex: 1, color: c.textSecondary, fontSize: 13, fontWeight: '700' }}>{t('desk.playlists')}</Text>}

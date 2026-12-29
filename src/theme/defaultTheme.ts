@@ -1,3 +1,4 @@
+import { desktop } from '../desktop/bridge';
 import { Theme } from './types';
 import { PRESETS } from './presets';
 
@@ -39,7 +40,7 @@ export const defaultTheme: Theme = {
   player: { lyricLook: 'glow', look: 'frame', before: 'frame', haloBg: 'album' },
   library: { layout: 'covers2', order: [], dirA: true }, // direction A (07/12): big covers by default
   home: {
-    sections: ['myPlaylists', 'recent', 'moments', 'trending', 'mixes', 'topArtists', 'recommended', 'playlistPicks'],
+    sections: ['myPlaylists', 'recent', 'moments', 'trending', ...(desktop ? (['shorts'] as const) : []), 'mixes', 'topArtists', 'recommended', 'playlistPicks'],
     hidden: [],
     trendingRange: 'week',
     trendingRegion: 'ZZ',

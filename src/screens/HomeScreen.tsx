@@ -56,6 +56,9 @@ import { useT } from '../i18n';
 import { SmartImage } from '../components/Cover';
 import { checkNetwork, useOffline } from '../data/net';
 import { useActionSheet, type SheetAction } from '../components/ActionSheet';
+import { Image as Photo } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useShortsOn } from '../music/shorts';
 import { cacheGet, cacheSet, createPlaylist, deletePlaylist, getDownloadedTracks, getLikedIds, getPlaylists, getRecent, getSmartTracks, getTopArtists, hideRecent, SMART_IDS, type SmartId, isSaved, RecentItem, setSaved, useDbVersion } from '../data/db';
 import { useDisplayFont } from '../theme/fonts';
 import { useOpenContext } from './openContext';
@@ -674,6 +677,40 @@ function Trending() {
   );
 }
 
+// Short videos (29/12): a first handful; a tap opens them full size and the list goes on from there (screens/shorts)
+const SHORT_W = 116;
+function Shorts() {
+  const { theme } = useTheme();
+  const t = useT();
+  const { push } = useNav();
+  const r = useRemote('shorts1', async () => {
+    const { openFeed } = require('../music/shorts') as typeof import('../music/shorts');
+    const { forYou } = require('./shorts/topics') as typeof import('./shorts/topics');
+    const got = await openFeed({ id: 'you', queries: forYou() }).next();
+    if (!got.length) throw new Error('No results'); // not kept: asked again next time
+    return got.slice(0, 14);
+  }, true, 6 * 60 * 60 * 1000);
+  const list = r.data ?? [];
+  return (
+    <View>
+      <SectionTitle title={t('home.section.shorts')} onPress={() => push({ type: 'shorts' })} />
+      {r.status === 'loading' && <Skeleton />}
+      {r.status === 'error' && <Failed onRetry={r.retry} />}
+      {list.length > 0 && (
+        <HRow>
+          {list.map((s, i) => (
+            <Tap key={s.id} kind="card" radius={12} onPress={() => push({ type: 'shorts', items: list, at: i })} accessibilityLabel={s.title} style={{ width: SHORT_W, height: SHORT_W * 1.7, borderRadius: 12, overflow: 'hidden', backgroundColor: theme.colors.surface }}>
+              <Photo source={{ uri: s.thumb }} contentFit="cover" transition={160} style={StyleSheet.absoluteFill} />
+              <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.78)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 84 }} />
+              <Text numberOfLines={2} style={{ position: 'absolute', left: 8, right: 8, bottom: 8, color: '#FFFFFF', fontSize: 12.5, lineHeight: 16, fontWeight: '600' }}>{s.title}</Text>
+            </Tap>
+          ))}
+        </HRow>
+      )}
+    </View>
+  );
+}
+
 // Vinahouse, remixes and nonstop mixes (28/12, Kat: "YouTube has them, my app does not"): from YouTube itself, because
 // YouTube Music, where the other rows come from, has hardly any. Asked for twice a day
 function Mixes() {
@@ -910,6 +947,8 @@ const SongSections = React.memo(function SongSections({ sections, landscape }: {
         return <MomentsSection Title={SectionTitle} />;
       case 'trending':
         return <Trending />;
+      case 'shorts':
+        return <Shorts />;
       case 'mixes':
         return <Mixes />;
       case 'topArtists':
@@ -1061,7 +1100,8 @@ export function HomeScreen() {
     };
   };
   // Offline: chỉ giữ các mục đọc được từ máy (playlist của mình, nghe gần đây), thêm "Nhạc đã tải" lên đầu
-  const visible = theme.home.sections.filter((s) => !theme.home.hidden.includes(s) && (!offline || s === 'myPlaylists' || s === 'recent') && !(bar && s === 'myPlaylists')); // a computer: they are in the sidebar
+  const shortsOn = useShortsOn();
+  const visible = theme.home.sections.filter((s) => !theme.home.hidden.includes(s) && (s !== 'shorts' || shortsOn) && (!offline || s === 'myPlaylists' || s === 'recent') && !(bar && s === 'myPlaylists')); // a computer: they are in the sidebar
   const visibleKey = visible.join(',');
   const visibleStable = useMemo(() => visible, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1075,6 +1115,8 @@ export function HomeScreen() {
         return <MomentsSection Title={SectionTitle} />;
       case 'trending':
         return <Trending />;
+      case 'shorts':
+        return <Shorts />;
       case 'mixes':
         return <Mixes />;
       case 'topArtists':

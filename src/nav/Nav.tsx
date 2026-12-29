@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import type { Short } from '../music/shorts';
 
 // Các trang mở chồng lên tab hiện tại (bấm vào playlist/album ở Home, Search...).
 //  - source 'yt': playlist hoặc album trên YouTube Music
@@ -24,7 +25,7 @@ export type UserPage = { type: 'user'; id: string };
 export type SectionKind = 'trending' | 'topArtists' | 'forYou' | 'picks';
 export type SectionPage = { type: 'section'; section: SectionKind };
 // Bảng tin đầy đủ (bấm >> ở mục Bảng tin trên Home)
-export type Page = CollectionPage | ArtistPage | GenrePage | UserPage | SectionPage | { type: 'feed' } | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'sync' } /* Settings → Sync */ | { type: 'homeEdit' } /* Settings → Edit Home */ | { type: 'dock' } /* Settings → Dock */ | { type: 'appIcon' } /* Settings → App icon */ | { type: 'support' } /* Settings → Support Kat */ | { type: 'import' } /* Import from Spotify */ | { type: 'admin' } | { type: 'adminDevice'; id: string } /* admin dashboard */ | { type: 'room'; id: string } /* music room */ | { type: 'notifications' } | { type: 'alex' } /* Alex customizer */ | { type: 'editProfile' } /* Edit profile page (09/12) */ | { type: 'borders' } /* streak + profile borders */ | { type: 'myCollection' } /* My Collection globe (10/12) */ | { type: 'goLive' } /* live setup, from the Live tab */ | { type: 'settings' } /* Settings opened from the account drawer, as a page */ | { type: 'love' } /* Days together */;
+export type Page = CollectionPage | ArtistPage | GenrePage | UserPage | SectionPage | { type: 'feed' } | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'sync' } /* Settings → Sync */ | { type: 'homeEdit' } /* Settings → Edit Home */ | { type: 'dock' } /* Settings → Dock */ | { type: 'appIcon' } /* Settings → App icon */ | { type: 'support' } /* Settings → Support Kat */ | { type: 'import' } /* Import from Spotify */ | { type: 'admin' } | { type: 'adminDevice'; id: string } /* admin dashboard */ | { type: 'room'; id: string } /* music room */ | { type: 'notifications' } | { type: 'alex' } /* Alex customizer */ | { type: 'editProfile' } /* Edit profile page (09/12) */ | { type: 'borders' } /* streak + profile borders */ | { type: 'myCollection' } /* My Collection globe (10/12) */ | { type: 'goLive' } /* live setup, from the Live tab */ | { type: 'settings' } /* Settings opened from the account drawer, as a page */ | { type: 'love' } /* Days together */ | { type: 'shorts'; items?: Short[]; at?: number } /* short videos; opened from Home with the row that was tapped */;
 
 interface NavValue {
   push: (p: Page) => void;
