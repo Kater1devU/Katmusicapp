@@ -132,6 +132,18 @@ export function usePickKeys(on: boolean, act: { go: (by: number) => void; choose
 // it does not call the holding off: asked here before the chooser opens
 let press = { x: 0, y: 0, still: true };
 if (desktop) {
+  // The Tab key reaching a button that waits below the edge (the queue, a sheet): the browser pushes the whole page or player
+  // up to show it, in a box that has no scrolling, and nothing would bring it back. Lists (r-150rngu) are left alone
+  document.addEventListener(
+    'scroll',
+    (e) => {
+      const t = e.target;
+      if (!(t instanceof HTMLElement) || !(t.scrollTop || t.scrollLeft) || t.clientHeight < innerHeight * 0.6 || t.className.includes('r-150rngu')) return;
+      const s = getComputedStyle(t);
+      if (s.overflowX === 'hidden' && s.overflowY === 'hidden') t.scrollTop = t.scrollLeft = 0;
+    },
+    true
+  );
   window.addEventListener('pointerdown', (e) => (press = { x: e.clientX, y: e.clientY, still: !(e.target as Element | null)?.closest?.('[role=slider]') }), true);
   window.addEventListener('pointermove', (e) => Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8 && (press.still = false), true);
 }

@@ -14,6 +14,7 @@ import { dotSunk } from '../components/kit/pill';
 import { Tap } from '../components/Tap';
 import { WrapPill } from '../components/WrapPill';
 import { LoveCard } from '../components/LoveCard';
+import { GameCard } from '../components/GameCard';
 import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, once, trendingKey, useRemote } from '../data/homeData';
 import { HomeBento } from '../components/HomeBento';
 import { MomentsSection } from '../components/MomentsSection';
@@ -945,6 +946,8 @@ const SongSections = React.memo(function SongSections({ sections, landscape }: {
         );
       case 'moments':
         return <MomentsSection Title={SectionTitle} />;
+      case 'games':
+        return <GameCard />;
       case 'trending':
         return <Trending />;
       case 'shorts':
@@ -1113,6 +1116,8 @@ export function HomeScreen() {
         return <Recent /* Home C sideways (10/12): a shelf on the wide right side, like upright */ />;
       case 'moments':
         return <MomentsSection Title={SectionTitle} />;
+      case 'games':
+        return <GameCard />;
       case 'trending':
         return <Trending />;
       case 'shorts':

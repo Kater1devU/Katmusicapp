@@ -15,6 +15,7 @@ const NONE: Columns = { bar: 0, player: 0 };
 const Wide = createContext<Columns>(NONE);
 export const useColumns = () => useContext(Wide);
 // where the player begins, from the window's left edge: a touch says where it is in the window, not in the player
+
 export function usePlayerLeft(): number {
   const { player } = useColumns();
   const { width } = useWindowDimensions();

@@ -78,6 +78,10 @@ export function Sidebar({ width, tab, onChange }: { width: number; tab: TabId; o
             {!small && <Text style={{ color: top?.type === 'shorts' ? c.accentText : c.text, fontSize: 15, fontWeight: '600' }}>{t('home.section.shorts')}</Text>}
           </Tap>
         ) : null}
+        <Tap kind="row" radius={10} onPress={() => top?.type === 'caro' || open({ type: 'caro' })} accessibilityRole="tab" accessibilityState={{ selected: top?.type === 'caro' }} accessibilityLabel={t('caro.title')} style={[styles.tab, small && styles.mid, top?.type === 'caro' && { backgroundColor: lit }]}>
+          <Ionicons name="grid-outline" size={20} color={top?.type === 'caro' ? c.accentText : c.text} />
+          {!small && <Text style={{ color: top?.type === 'caro' ? c.accentText : c.text, fontSize: 15, fontWeight: '600' }}>{t('caro.title')}</Text>}
+        </Tap>
         {tabRow('settings')}
       </View>
       <View style={[styles.head, small && styles.mid]}>
