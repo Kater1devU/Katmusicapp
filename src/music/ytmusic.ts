@@ -60,7 +60,7 @@ export function getBrowseSession(): Promise<Innertube> {
 }
 
 // One request with a time limit, tried a second time on a new session. `what` names it in the log, never the words searched
-export async function browse<T>(what: string, ms: number, run: (yt: Innertube) => Promise<T>): Promise<T> {
+async function browse<T>(what: string, ms: number, run: (yt: Innertube) => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     const t0 = Date.now();
     try {
@@ -221,6 +221,11 @@ async function whyUnplayable(yt: Innertube, videoId: string, client: (typeof CLI
 
 // Lấy link phát. Mọi client đều hỏng thì: ghi lý do YouTube đưa ra, tạo PHIÊN MỚI rồi thử lại một lần
 // (phiên cũ có thể đã bị YouTube từ chối — trước đây phải tắt mở app mới hết)
+// "Confirm you're not a bot" (29/12, Kat): YouTube has taken this network for a robot. Every refused song used to ask it some
+// 18 times more, and the songs lined up after it as well, which looks more like a robot still. Until it gives a song again
+// the app asks little: the ways that worked last, and a new session once a minute at most
+let wary = false;
+let lastFresh = 0;
 export async function getAudio(videoId: string, log?: Log, muxed = false): Promise<AudioInfo> {
   try {
     return await getAudioOnce(videoId, log, muxed);
@@ -246,6 +251,14 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
     if (/inappropriate|confirm your age|age.restricted/i.test(`${why} ${whyMusic}`)) {
       throw Object.assign(new Error(`Age-limited on YouTube: ${why || whyMusic}`), { unavailable: true, ageLimited: true });
     }
+    const bot = /not a bot/i.test(`${why} ${whyMusic}`);
+    note('music', `no link for ${videoId}: YouTube says "${why.slice(0, 140)}" · YTMUSIC "${whyMusic.slice(0, 90)}" · src/music/ytmusic.ts getAudio()`);
+    if (bot && wary && Date.now() - lastFresh < 60000) {
+      log?.('YouTube still takes this network for a robot, not asked again now · src/music/ytmusic.ts getAudio()');
+      throw new Error(`${String((e1 as Error)?.message ?? e1)}\nYouTube trả lời: ${why}\nYTMUSIC answers: ${whyMusic || 'nothing'}`);
+    }
+    if (bot) wary = true;
+    lastFresh = Date.now();
     log?.(`YouTube trả lời: ${why}. Tạo phiên mới và thử lại...`);
     sessionPromise = null;
     try {
@@ -287,45 +300,7 @@ function rememberLoudness(videoId: string, db: unknown) {
   }, 3000);
 }
 
-// What YouTube says about the video itself, asked for together with its link (Shorts: their list has no channel names)
-export interface ClipInfo extends AudioInfo {
-  title?: string;
-  by?: string;
-  width?: number;
-  height?: number;
-  seconds?: number;
-}
-// The picture-and-sound file of one short video. hard: also start a new session when it is refused, as songs do. Off, so
-// that swiping past a few dead ones does not send YouTube a dozen questions for each
-export async function getClip(videoId: string, hard: boolean): Promise<ClipInfo> {
-  const about: Partial<ClipInfo> = {};
-  const note1 = (m: string) => note('music', `short: ${m}`);
-  if (hard) sessionPromise = null;
-  const info = await getAudioOnce(videoId, note1, true, about);
-  return { ...info, ...about };
-}
-// Kat asked for 1080p (29/12). Sharper pictures come without sound, in files of their own, and mostly without a link that
-// an app may open. What this very answer offers is written down once for each client; nothing more is asked for it
-const told = new Set<string>();
-function tellQualities(sd: any, client: string) {
-  if (told.has(client)) return;
-  told.add(client);
-  const all: any[] = sd?.adaptive_formats ?? [];
-  const has = (f: any) => !!(f.url || f.cipher || f.signature_cipher);
-  const list = all.filter((f) => f.has_video && /mp4/.test(f.mime_type ?? '')).map((f) => `${f.quality_label ?? f.itag}${has(f) ? '' : ' (no link)'}`);
-  note('music', `short: client ${client} offers ${[...new Set(list)].join(', ') || 'no separate pictures'} · sound alone ${all.some((f) => f.has_audio && !f.has_video && has(f)) ? 'with a link' : 'no link'} · hls ${sd?.hls_manifest_url ? 'yes' : 'no'}`);
-}
-async function linkAndInfo(yt: Innertube, videoId: string, options: any, about: Partial<ClipInfo>) {
-  const info = await yt.getBasicInfo(videoId, options);
-  tellQualities(info.streaming_data, options.client);
-  const format = info.chooseFormat(options);
-  format.url = await format.decipher(yt.session.player); // these three lines are what getStreamingData does
-  const b = info.basic_info;
-  Object.assign(about, { title: b?.title, by: b?.author ?? (b?.channel as { name?: string } | null)?.name, width: format.width, height: format.height, seconds: b?.duration });
-  return format;
-}
-
-async function getAudioOnce(videoId: string, log?: Log, muxed = false, about?: Partial<ClipInfo>): Promise<AudioInfo> {
+async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<AudioInfo> {
   // First session on a slow Android phone can take 15 s to analyse the player (log OPPO CPH1911, 29/11): allow 45 s then
   const [yt] = await Promise.all([withTimeout(getSession(log), sessionReady ? 15000 : 45000, 'tạo phiên'), loadPreferredClient()]);
   const errors: string[] = [];
@@ -337,29 +312,28 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false, about?: P
   ];
   // Client chạy được lần trước lên đầu (giữ nguyên thứ tự còn lại)
   if (preferredClient) attempts.sort((a, b) => Number(b.client === preferredClient) - Number(a.client === preferredClient));
+  const ways = wary ? attempts.filter((a, i) => i < 2 || a.quality === 'best') : attempts;
   const start = Date.now();
   // A link whose check ran out of time (slow network), kept in case no client does better
   let unchecked: AudioInfo | null = null;
-  for (const { client, quality } of attempts) {
+  for (const { client, quality } of ways) {
     if (Date.now() - start > 25000) break; // tổng cộng tối đa ~25 giây rồi báo lỗi
     const t0 = Date.now();
     try {
       // type 'audio' và format 'mp4' (mp4a): định dạng iPhone phát được. webm/opus thì iOS không phát.
       const format = await withTimeout(
-        about
-          ? linkAndInfo(yt, videoId, { type: 'video+audio', quality, format: 'mp4', client }, about)
-          : yt.getStreamingData(
-              videoId,
-              muxed
-                ? { type: 'video+audio', quality, format: 'mp4', client }
-                : { type: 'audio', quality: 'best', format: 'mp4', client }
-            ),
+        yt.getStreamingData(
+          videoId,
+          muxed
+            ? { type: 'video+audio', quality, format: 'mp4', client }
+            : { type: 'audio', quality: 'best', format: 'mp4', client }
+        ),
         CLIENT_TIMEOUT,
         'lấy link'
       );
       const url = format.url;
       if (!url) throw new Error('không có url');
-      if (!about) rememberLoudness(videoId, (format as { loudness_db?: number }).loudness_db);
+      rememberLoudness(videoId, (format as { loudness_db?: number }).loudness_db);
       // Kiểm tra link có tải được không (lấy 2 byte đầu). Link treo thì bỏ sau vài giây
       const ctrl = new AbortController();
       const probe = await withTimeout(
@@ -383,6 +357,7 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false, about?: P
       const host = new URL(url).host;
       log?.(`Client ${client}: có link (${Date.now() - t0} ms), ${format.mime_type}`);
       rememberClient(client);
+      wary = false;
       return { url, client, mime: format.mime_type, host };
     } catch (e) {
       const msg = String((e as Error)?.message ?? e).slice(0, 120);

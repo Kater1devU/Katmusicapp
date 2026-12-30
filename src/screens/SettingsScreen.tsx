@@ -1,6 +1,5 @@
 import { useSync } from '../data/sync';
 import { LITE, setLite } from '../data/lite';
-import { setShortsOn, useShortsOn } from '../music/shorts';
 import { getAllFrames, isPaced, onPace, setAllFrames } from '../desktop/frames';
 import { showToast } from '../components/toastBridge';
 import { desktop } from '../desktop/bridge';
@@ -111,7 +110,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const heroSub = streak.current > 0 ? t('settings.streakDays', { n: streak.current }) : `#${profile.tag}`;
   const accountCard = <ProfileHero name={heroName} sub={heroSub} avatar={avatar} onOpen={() => requestTab('library')} onEdit={() => setEditOpen(true)} />;
   const sync = useSync();
-  const shortsOn = useShortsOn();
   const allFrames = useSyncExternalStore(onPace, getAllFrames);
   const syncRow = (
     <>
@@ -169,7 +167,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
           right={<Seg options={LANGUAGES.map((l) => l.id)} value={theme.language} onSelect={setLanguage} labels={Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]))} />}
         />
         <Row left={<IconTile name="leaf" />} title={t('settings.lite')} hint={t(LITE ? 'settings.liteOnHint' : 'settings.liteHint')} right={<Toggle value={LITE} onChange={askLite} />} />
-        {desktop && !LITE && <Row left={<IconTile name="film" />} title={t('home.section.shorts')} hint={t('settings.shortsHint')} right={<Toggle value={shortsOn} onChange={setShortsOn} />} />}
         {isPaced() && !LITE && <Row left={<IconTile name="speedometer" />} title={t('settings.allFrames')} hint={t('settings.allFramesHint')} right={<Toggle value={allFrames} onChange={setAllFrames} />} />}
       </Group>
     </View>

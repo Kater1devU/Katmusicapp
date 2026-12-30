@@ -1,7 +1,9 @@
--- Kat: phòng chơi hai người (Caro).
--- Dán cả file vào Supabase → SQL Editor → Run, một lần. Chạy lại cũng không mất gì. Cần chạy kat.sql trước.
--- Không ai đọc hay sửa thẳng được bảng này: mọi việc đi qua các hàm bên dưới, và hàm tự kiểm tra ai đang hỏi,
--- tới lượt ai, ô còn trống không, đã thắng chưa. Người không ở trong phòng không thấy gì.
+-- Kat: phòng chơi hai người, dùng chung cho mọi trò.
+-- Dán cả file vào Supabase → SQL Editor → Run, một lần. Đã chạy bản cũ (chỉ có Caro) thì chạy lại bản này: không mất gì.
+-- Cần chạy kat.sql trước. Trò mới sau này dùng luôn các hàm ở đây, không phải chạy lại.
+-- Không ai đọc hay sửa thẳng được bảng này: mọi việc đi qua các hàm bên dưới, và hàm tự kiểm tra ai đang hỏi. Người không
+-- ở trong phòng không thấy gì. Caro: hàm kiểm tra cả lượt đi, ô trống và thắng thua. Trò khác: hàm giữ các nước đi đúng
+-- thứ tự, không nước nào bị ghi hai lần; hai máy cùng tính ra bàn chơi từ danh sách đó.
 
 create table if not exists public.kat_rooms (
   id       uuid primary key default gen_random_uuid(),
@@ -31,6 +33,9 @@ create table if not exists public.kat_rooms (
 create index if not exists kat_rooms_p0 on public.kat_rooms (p0);
 create index if not exists kat_rooms_p1 on public.kat_rooms (p1);
 create index if not exists kat_rooms_moved on public.kat_rooms (moved_at);
+alter table public.kat_rooms add column if not exists seed int not null default 0;             -- số ngẫu nhiên của ván: hai máy xáo bài giống nhau
+alter table public.kat_rooms add column if not exists opts jsonb not null default '{}'::jsonb;    -- lựa chọn của người tạo phòng
+alter table public.kat_rooms add column if not exists acts jsonb not null default '[]'::jsonb;    -- các nước đã đi: [{"s": 0, "a": {...}}, ...]
 alter table public.kat_rooms enable row level security; -- không có luật nào: chỉ các hàm bên dưới đụng tới được
 
 -- Nước cuối có tạo thành năm quân không. Trả về các ô của hàng đó, hoặc null
@@ -67,13 +72,14 @@ returns jsonb language sql stable set search_path = '' as $$
     'names', jsonb_build_array(r.n0, r.n1), 'full', r.p1 is not null, 'face0', r.face0,
     'round', r.round, 'starter', r.starter, 'moves', to_jsonb(r.moves), 'winner', r.winner, 'how', r.how, 'line', to_jsonb(r.line),
     'score', jsonb_build_array(r.score0, r.score1), 'again', r.again, 'gone', r.gone, 'v', r.v,
+    'seed', r.seed, 'opts', r.opts, 'acts', r.acts,
     'away', extract(epoch from clock_timestamp() - case when r.p0 = me then r.seen1 else r.seen0 end)::int)
 $$;
 
-create or replace function public.kat_room_open(name text, rule text default 'open', face int default 0)
-returns jsonb language plpgsql security definer set search_path = '' as $$
+-- Tạo phòng (các hàm bên dưới gọi, app không gọi thẳng được)
+create or replace function public.kat_room_make(me uuid, game text, name text, rule text, face int, opts jsonb)
+returns jsonb language plpgsql set search_path = '' as $$
 declare
-  me uuid := auth.uid();
   abc text := 'ABCDEFGHJKLMNPQRTUVWXYZ2346789'; -- không có chữ và số dễ nhìn nhầm
   b bytea; c text; r public.kat_rooms;
 begin
@@ -84,11 +90,28 @@ begin
   for i in 1..20 loop
     b := decode(replace(gen_random_uuid()::text, '-', ''), 'hex'); c := '';
     for j in 0..5 loop c := c || substr(abc, get_byte(b, j) % 30 + 1, 1); end loop;
-    insert into public.kat_rooms (code, rule, p0, n0, face0) values (c, kat_room_open.rule, me, left(trim(kat_room_open.name), 24), kat_room_open.face)
+    insert into public.kat_rooms (code, game, rule, p0, n0, face0, opts, seed)
+      values (c, kat_room_make.game, kat_room_make.rule, me, left(trim(kat_room_make.name), 24), kat_room_make.face, kat_room_make.opts, floor(random() * 2147483647)::int)
       on conflict (code) do nothing returning * into r;
     exit when r.id is not null;
   end loop;
   return public.kat_room_view(r, me);
+end $$;
+
+create or replace function public.kat_room_open(name text, rule text default 'open', face int default 0)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  return public.kat_room_make(auth.uid(), 'caro', kat_room_open.name, kat_room_open.rule, kat_room_open.face, '{}'::jsonb);
+end $$;
+
+-- Mọi trò khác
+create or replace function public.kat_play_open(game text, name text, face int default 0, opts jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if kat_play_open.game !~ '^[a-z0-9]{2,16}$' or kat_play_open.game = 'caro' or jsonb_typeof(kat_play_open.opts) <> 'object' or length(kat_play_open.opts::text) > 2000 then
+    raise exception 'trò chơi không hợp lệ' using errcode = '22023';
+  end if;
+  return public.kat_room_make(auth.uid(), kat_play_open.game, kat_play_open.name, 'open', kat_play_open.face, kat_play_open.opts);
 end $$;
 
 create or replace function public.kat_room_join(code text, name text)
@@ -136,7 +159,7 @@ begin
   if r.id is null then return jsonb_build_object('error', 'none'); end if;
   side := case when r.p0 = me then 0 else 1 end;
   len := coalesce(array_length(r.moves, 1), 0);
-  if r.p1 is null or r.winner is not null or r.round <> kat_room_play.round or len <> kat_room_play.n
+  if r.game <> 'caro' or r.p1 is null or r.winner is not null or r.round <> kat_room_play.round or len <> kat_room_play.n
      or (r.starter + len) % 2 <> side or kat_room_play.cell not between 0 and 224 or kat_room_play.cell = any (r.moves) then
     return public.kat_room_view(r, me); -- không phải lúc: người chơi nhận lại bàn cờ đúng
   end if;
@@ -153,6 +176,49 @@ begin
   return public.kat_room_view(r, me);
 end $$;
 
+-- Một nước của trò khác. n = số nước đã có lúc bấm: gửi lại vì rớt mạng, hay chậm hơn người kia, thì không được ghi.
+-- n = -1: ghi lúc nào cũng được (trò mà hai người cùng làm một lúc); nước giống hệt đã có rồi thì thôi.
+-- winner: nước này kết thúc ván (0, 1; 2 = hoà)
+create or replace function public.kat_play_act(room uuid, round int, n int, act jsonb, winner int default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); r public.kat_rooms; side int; len int; one jsonb;
+begin
+  r := public.kat_room_mine(room, me);
+  if r.id is null then return jsonb_build_object('error', 'none'); end if;
+  side := case when r.p0 = me then 0 else 1 end;
+  len := jsonb_array_length(r.acts);
+  one := jsonb_build_array(jsonb_build_object('s', side, 'a', kat_play_act.act));
+  if r.game = 'caro' or r.p1 is null or r.winner is not null or r.round <> kat_play_act.round or length(r.acts::text) > 40000
+     or jsonb_typeof(kat_play_act.act) <> 'object' or length(kat_play_act.act::text) > 6000
+     or (kat_play_act.n >= 0 and len <> kat_play_act.n) or (kat_play_act.n < 0 and r.acts @> one)
+     or kat_play_act.winner not in (0, 1, 2) then
+    return public.kat_room_view(r, me);
+  end if;
+  update public.kat_rooms k set
+    acts = k.acts || one,
+    winner = kat_play_act.winner, how = case when kat_play_act.winner is not null then 'end' end,
+    score0 = k.score0 + (kat_play_act.winner is not distinct from 0)::int, score1 = k.score1 + (kat_play_act.winner is not distinct from 1)::int,
+    seen0 = case when side = 0 then now() else k.seen0 end, seen1 = case when side = 1 then now() else k.seen1 end,
+    v = k.v + 1, moved_at = now()
+    where k.id = r.id returning * into r;
+  return public.kat_room_view(r, me);
+end $$;
+
+-- Ván đã xong mà chưa ai ghi kết quả (hai người trả lời câu cuối cùng lúc): máy nào thấy trước thì ghi
+create or replace function public.kat_play_end(room uuid, round int, winner int)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); r public.kat_rooms;
+begin
+  r := public.kat_room_mine(room, me);
+  if r.id is null then return jsonb_build_object('error', 'none'); end if;
+  if r.game <> 'caro' and r.p1 is not null and r.winner is null and r.round = kat_play_end.round and jsonb_array_length(r.acts) > 0 and kat_play_end.winner in (0, 1, 2) then
+    update public.kat_rooms k set winner = kat_play_end.winner, how = 'end',
+      score0 = k.score0 + (kat_play_end.winner = 0)::int, score1 = k.score1 + (kat_play_end.winner = 1)::int, v = k.v + 1, moved_at = now()
+      where k.id = r.id returning * into r;
+  end if;
+  return public.kat_room_view(r, me);
+end $$;
+
 create or replace function public.kat_room_resign(room uuid, round int)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); r public.kat_rooms; side int;
@@ -160,7 +226,7 @@ begin
   r := public.kat_room_mine(room, me);
   if r.id is null then return jsonb_build_object('error', 'none'); end if;
   side := case when r.p0 = me then 0 else 1 end;
-  if r.p1 is not null and r.winner is null and r.round = kat_room_resign.round and array_length(r.moves, 1) > 0 then
+  if r.p1 is not null and r.winner is null and r.round = kat_room_resign.round and (array_length(r.moves, 1) > 0 or jsonb_array_length(r.acts) > 0) then
     update public.kat_rooms k set winner = 1 - side, how = 'resign', score0 = k.score0 + (side = 1)::int, score1 = k.score1 + (side = 0)::int, v = k.v + 1, moved_at = now()
       where k.id = r.id returning * into r;
   end if;
@@ -177,7 +243,7 @@ begin
   mine := case when r.p0 = me then 1 else 2 end;
   if r.winner is not null and r.round = kat_room_again.round then
     if (r.again | mine) = 3 then
-      update public.kat_rooms k set round = k.round + 1, starter = 1 - k.starter, moves = '{}', winner = null, how = null, line = null, again = 0, v = k.v + 1, moved_at = now()
+      update public.kat_rooms k set round = k.round + 1, starter = 1 - k.starter, moves = '{}', acts = '[]'::jsonb, seed = floor(random() * 2147483647)::int, winner = null, how = null, line = null, again = 0, v = k.v + 1, moved_at = now()
         where k.id = r.id returning * into r;
     elsif (r.again & mine) = 0 then
       update public.kat_rooms k set again = k.again | mine, v = k.v + 1, moved_at = now() where k.id = r.id returning * into r;
@@ -204,11 +270,14 @@ end $$;
 
 -- Chỉ người đã đăng nhập gọi được, và chỉ gọi được những hàm này
 revoke all on public.kat_rooms from public, anon, authenticated;
-revoke all on function public.kat_caro_line(smallint[], text), public.kat_room_view(public.kat_rooms, uuid), public.kat_room_mine(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.kat_caro_line(smallint[], text), public.kat_room_view(public.kat_rooms, uuid), public.kat_room_mine(uuid, uuid),
+  public.kat_room_make(uuid, text, text, text, int, jsonb) from public, anon, authenticated;
 revoke all on function public.kat_room_open(text, text, int), public.kat_room_join(text, text), public.kat_room_state(uuid), public.kat_room_play(uuid, int, int, int),
-  public.kat_room_resign(uuid, int), public.kat_room_again(uuid, int), public.kat_room_leave(uuid) from public, anon, authenticated;
+  public.kat_room_resign(uuid, int), public.kat_room_again(uuid, int), public.kat_room_leave(uuid),
+  public.kat_play_open(text, text, int, jsonb), public.kat_play_act(uuid, int, int, jsonb, int), public.kat_play_end(uuid, int, int) from public, anon, authenticated;
 grant execute on function public.kat_room_open(text, text, int), public.kat_room_join(text, text), public.kat_room_state(uuid), public.kat_room_play(uuid, int, int, int),
-  public.kat_room_resign(uuid, int), public.kat_room_again(uuid, int), public.kat_room_leave(uuid) to authenticated;
+  public.kat_room_resign(uuid, int), public.kat_room_again(uuid, int), public.kat_room_leave(uuid),
+  public.kat_play_open(text, text, int, jsonb), public.kat_play_act(uuid, int, int, jsonb, int), public.kat_play_end(uuid, int, int) to authenticated;
 
 notify pgrst, 'reload schema';
 

@@ -179,12 +179,6 @@ async function outside(target, request) {
   }
 }
 
-const TUBE = /^https:\/\/([a-z0-9-]+\.)*youtube\.com\//;
-const fullScreen = (e, k, win) => {
-  if (k.type !== 'keyDown' || k.key !== 'F11' || k.isAutoRepeat) return;
-  e.preventDefault();
-  win.setFullScreen(!win.isFullScreen());
-};
 const STATE = () => path.join(app.getPath('userData'), 'window.json');
 function open() {
   let was = {};
@@ -200,23 +194,7 @@ function open() {
     minHeight: 640,
     backgroundColor: '#0E0B1A',
     icon: path.join(__dirname, 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false, nodeIntegration: false, webviewTag: true, autoplayPolicy: 'no-user-gesture-required', additionalArguments: [`--kat-data=${DATA}`, `--kat-version=${app.getVersion()}`] },
-  });
-  // Shorts in full sharpness: a pane with YouTube's own page. Only that site, with nothing of Kat's within its reach
-  win.webContents.on('will-attach-webview', (e, prefs, params) => {
-    if (!TUBE.test(params.src) || params.partition !== 'persist:youtube') return e.preventDefault();
-    delete prefs.preload;
-    Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, webviewTag: false });
-  });
-  win.webContents.on('did-attach-webview', (_e, guest) => {
-    const only = (e) => TUBE.test(e.url) || e.preventDefault();
-    guest.on('will-navigate', only);
-    guest.on('will-redirect', (e) => e.isMainFrame === false || only(e));
-    guest.setWindowOpenHandler(({ url }) => {
-      if (/^https:/.test(url)) shell.openExternal(url);
-      return { action: 'deny' };
-    });
-    guest.on('before-input-event', (e, k) => fullScreen(e, k, win));
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', additionalArguments: [`--kat-data=${DATA}`, `--kat-version=${app.getVersion()}`] },
   });
   win.on('close', () => {
     try {
@@ -224,7 +202,12 @@ function open() {
     } catch {}
   });
   // F11: the whole screen (it came with the menu, which is gone)
-  win.webContents.on('before-input-event', (e, k) => fullScreen(e, k, win));
+  win.webContents.on('before-input-event', (e, k) => {
+    if (k.type === 'keyDown' && k.key === 'F11' && !k.isAutoRepeat) {
+      e.preventDefault();
+      win.setFullScreen(!win.isFullScreen());
+    }
+  });
   // links go to the ordinary browser, never into this window
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url);
@@ -283,6 +266,8 @@ ipcMain.handle('kat-login', (e, url) => {
 ipcMain.on('kat-login-stop', () => endLogin?.(null));
 
 app.whenReady().then(() => {
+  // Shorts lasted one version (0.6, 0.7): what its YouTube pane kept on the disk goes with it
+  fs.rm(path.join(app.getPath('userData'), 'Partitions', 'youtube'), { recursive: true, force: true }, () => {});
   Menu.setApplicationMenu(null); // Electron's own File / Edit / View, which came up with Alt
   for (const d of ['document', 'cache']) fs.mkdirSync(path.join(DATA, d), { recursive: true });
   protocol.handle('kat', (request) => {
@@ -295,8 +280,6 @@ app.whenReady().then(() => {
     return file ? serve(file, request) : new Response('', { status: 403 });
   });
   session.defaultSession.setPermissionRequestHandler((_w, what, answer) => answer(what === 'fullscreen' || what === 'clipboard-sanitized-write'));
-  // YouTube's pane keeps its own cookies and may ask for nothing but the whole screen
-  session.fromPartition('persist:youtube').setPermissionRequestHandler((_w, what, answer) => answer(what === 'fullscreen'));
   const win = open();
   app.on('second-instance', () => {
     if (win.isDestroyed()) return;

@@ -14,7 +14,6 @@ import { useProfile } from '../data/profile';
 import { useStreak } from '../data/streak';
 import { useFrame } from '../data/frames';
 import { useT } from '../i18n';
-import { useShortsOn } from '../music/shorts';
 import { useNav, useNavStack, type Page } from '../nav/Nav';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -29,7 +28,6 @@ export function Sidebar({ width, tab, onChange }: { width: number; tab: TabId; o
   const stack = useNavStack();
   const top = stack[stack.length - 1];
   const dbv = useDbVersion();
-  const shortsOn = useShortsOn();
   const profile = useProfile();
   const streak = useStreak();
   const frame = useFrame();
@@ -55,6 +53,7 @@ export function Sidebar({ width, tab, onChange }: { width: number; tab: TabId; o
     open({ type: 'collection', source: 'local', kind: 'playlist', id: createPlaylist(title), title });
   };
   const lit = dark ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.08)';
+  const playing = top?.type === 'games' || top?.type === 'game';
   const openId = top && 'id' in top ? top.id : null;
   const tabRow = (id: (typeof TABS)[number]) => {
     const on = tab === id && !stack.length;
@@ -72,15 +71,9 @@ export function Sidebar({ width, tab, onChange }: { width: number; tab: TabId; o
       </View>
       <View style={{ paddingHorizontal: 10, gap: 2 }}>
         {TABS.slice(0, 3).map(tabRow)}
-        {shortsOn ? (
-          <Tap kind="row" radius={10} onPress={() => top?.type === 'shorts' || open({ type: 'shorts' })} accessibilityRole="tab" accessibilityState={{ selected: top?.type === 'shorts' }} accessibilityLabel={t('home.section.shorts')} style={[styles.tab, small && styles.mid, top?.type === 'shorts' && { backgroundColor: lit }]}>
-            <Ionicons name="film-outline" size={21} color={top?.type === 'shorts' ? c.accentText : c.text} />
-            {!small && <Text style={{ color: top?.type === 'shorts' ? c.accentText : c.text, fontSize: 15, fontWeight: '600' }}>{t('home.section.shorts')}</Text>}
-          </Tap>
-        ) : null}
-        <Tap kind="row" radius={10} onPress={() => top?.type === 'caro' || open({ type: 'caro' })} accessibilityRole="tab" accessibilityState={{ selected: top?.type === 'caro' }} accessibilityLabel={t('caro.title')} style={[styles.tab, small && styles.mid, top?.type === 'caro' && { backgroundColor: lit }]}>
-          <Ionicons name="grid-outline" size={20} color={top?.type === 'caro' ? c.accentText : c.text} />
-          {!small && <Text style={{ color: top?.type === 'caro' ? c.accentText : c.text, fontSize: 15, fontWeight: '600' }}>{t('caro.title')}</Text>}
+        <Tap kind="row" radius={10} onPress={() => top?.type === 'games' || open({ type: 'games' })} accessibilityRole="tab" accessibilityState={{ selected: playing }} accessibilityLabel={t('games.title')} style={[styles.tab, small && styles.mid, playing && { backgroundColor: lit }]}>
+          <Ionicons name="game-controller-outline" size={21} color={playing ? c.accentText : c.text} />
+          {!small && <Text style={{ color: playing ? c.accentText : c.text, fontSize: 15, fontWeight: '600' }}>{t('games.title')}</Text>}
         </Tap>
         {tabRow('settings')}
       </View>

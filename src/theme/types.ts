@@ -10,7 +10,7 @@ export interface MiniAnchor { edge: Edge; t: number }
 export type TabId = 'home' | 'search' | 'library' | 'settings' | 'player';
 // Các khối của Home (thứ tự trong home.sections = thứ tự hiển thị)
 // 'feed' left Home's sections on 27/11: it is now Home's Community tab
-export type HomeSection = 'myPlaylists' | 'recent' | 'moments' | 'games' | 'trending' | 'shorts' | 'mixes' | 'topArtists' | 'recommended' | 'playlistPicks';
+export type HomeSection = 'myPlaylists' | 'recent' | 'moments' | 'games' | 'trending' | 'mixes' | 'topArtists' | 'recommended' | 'playlistPicks';
 export type TrendingRange = 'week' | 'month' | 'year';
 // ZZ = global; otherwise an ISO country code (09/12: any country, it follows data/country.ts). YouTube Music has a
 // chart for about 60 countries; a country without one falls back to the global chart (data/homeData.ts)

@@ -1,4 +1,4 @@
-// Home: the way to the game for two (screens/games)
+// Home: the way to the games (screens/games)
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,15 +18,15 @@ export function GameCard() {
   const { push } = useNav();
   const { text, textSecondary } = theme.colors;
   return (
-    <Tap kind="card" radius={22} onPress={() => push({ type: 'caro' })} accessibilityLabel={t('caro.title')} style={styles.card}>
+    <Tap kind="card" radius={22} onPress={() => push({ type: 'games' })} accessibilityLabel={t('games.title')} style={styles.card}>
       <FrostFill radius={22} />
       <View style={{ width: 64, height: 46 }}>
         <Image source={FACES[0]} style={{ position: 'absolute', left: 0, top: 0, width: 36, height: 36 }} />
         <Image source={FACES[1]} style={{ position: 'absolute', right: 0, bottom: 0, width: 36, height: 36 }} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text numberOfLines={1} style={{ color: text, fontSize: 16, fontWeight: '800' }}>{t('caro.title')}</Text>
-        <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13 }}>{t('caro.card')}</Text>
+        <Text numberOfLines={1} style={{ color: text, fontSize: 16, fontWeight: '800' }}>{t('games.title')}</Text>
+        <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13 }}>{t('games.card')}</Text>
       </View>
       <Ionicons name="chevron-forward" size={19} color={textSecondary} />
     </Tap>

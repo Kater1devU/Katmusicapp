@@ -4,15 +4,14 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { desktop } from '../../desktop/bridge';
 import { useReducedMotion } from '../../motion';
+import { FACES, Glow, Mark } from './look';
 import { N } from './rules';
 
-export const FACES = [require('../../../assets/games/girl.webp'), require('../../../assets/games/boy.webp')] as const;
-export const TINT = ['#F0569B', '#3F92E8'] as const;
-const BOARD = require('../../../assets/games/board.webp');
+export const BOARD = require('../../../assets/games/board.webp');
 // the picture is 132 of its own pixels wide: a frame of 6, then cells of 8
 const EDGE = 6 / 132;
 const CELL = 8 / 132;
@@ -107,19 +106,4 @@ export function CaroBoard({ size, moves, starter, face0, line, turn, aim, onAim,
       </View>
     </GestureDetector>
   );
-}
-
-// the last one played
-function Mark({ style }: { style: object }) {
-  return <View pointerEvents="none" style={[style, { borderWidth: 2, borderColor: '#FFF3B0', borderRadius: 3 }]} />;
-}
-function Glow({ style, still }: { style: object; still: boolean }) {
-  const v = useSharedValue(1);
-  useEffect(() => {
-    if (still) return;
-    v.value = withRepeat(withTiming(0.35, { duration: 520, easing: Easing.inOut(Easing.quad) }), 9, true);
-    return () => cancelAnimation(v);
-  }, [v, still]);
-  const st = useAnimatedStyle(() => ({ opacity: v.value }));
-  return <Animated.View pointerEvents="none" style={[style, { borderWidth: 3, borderColor: '#FFE45C', borderRadius: 4 }, st]} />;
 }

@@ -98,8 +98,8 @@ const AlexScreen = lazyScreen(() => (require('./src/screens/AlexScreen') as type
 const MyCollectionScreen = lazyScreen(() => (require('./src/screens/MyCollectionScreen') as typeof import('./src/screens/MyCollectionScreen')).MyCollectionScreen);
 const SyncScreen = lazyScreen(() => (require('./src/screens/SyncScreen') as typeof import('./src/screens/SyncScreen')).SyncScreen);
 const LoveScreen = lazyScreen(() => (require('./src/screens/LoveScreen') as typeof import('./src/screens/LoveScreen')).LoveScreen);
-const ShortsScreen = lazyScreen(() => (require('./src/screens/shorts/ShortsScreen') as typeof import('./src/screens/shorts/ShortsScreen')).ShortsScreen);
-const CaroScreen = lazyScreen(() => (require('./src/screens/games/CaroScreen') as typeof import('./src/screens/games/CaroScreen')).CaroScreen);
+const GamesScreen = lazyScreen(() => (require('./src/screens/games/GamesScreen') as typeof import('./src/screens/games/GamesScreen')).GamesScreen);
+const GameScreen = lazyScreen(() => (require('./src/screens/games/GameScreen') as typeof import('./src/screens/games/GameScreen')).GameScreen);
 const BordersScreen = lazyScreen(() => (require('./src/screens/BordersScreen') as typeof import('./src/screens/BordersScreen')).BordersScreen);
 const EditProfileScreen = lazyScreen(() => (require('./src/screens/EditProfileScreen') as typeof import('./src/screens/EditProfileScreen')).EditProfileScreen);
 const DockSettingsScreen = lazyScreen(() => (require('./src/screens/DockSettingsScreen') as typeof import('./src/screens/DockSettingsScreen')).DockSettingsScreen);
@@ -480,16 +480,16 @@ const PageBody = React.memo(function PageBody({ pg }: { pg: Page }) {
         <MyCollectionScreen />
       ) : pg.type === 'settings' ? (
         <SettingsScreen asPage />
-      ) : pg.type === 'shorts' ? (
-        <ShortsScreen page={pg} />
-      ) : pg.type === 'caro' ? (
-        <CaroScreen />
+      ) : pg.type === 'games' ? (
+        <GamesScreen />
+      ) : pg.type === 'game' ? (
+        <GameScreen id={pg.id} room={pg.room} />
       ) : pg.type === 'import' ? (
         <ImportScreen />
       ) : (
         <ThemeStudioScreen />
       )}
-      {pg.type === 'collection' || pg.type === 'artist' || pg.type === 'myCollection' || pg.type === 'shorts' || pg.type === 'caro' ? null : <StatusVeil />}
+      {pg.type === 'collection' || pg.type === 'artist' || pg.type === 'myCollection' || pg.type === 'game' ? null : <StatusVeil />}
     </>
   );
 });
@@ -591,7 +591,7 @@ function Root() {
   const tabFade = useSharedValue(1);
   const depth = nav.stack.length;
   // Edit profile (20/12): a form page, so the dock and mini player stay out of the way while it is the top page
-  const noDock = ['editProfile', 'shorts', 'caro'].includes(nav.stack[nav.stack.length - 1]?.type);
+  const noDock = ['editProfile', 'game'].includes(nav.stack[nav.stack.length - 1]?.type);
   // Liquid (iOS) glass: re-create every glass view once things above it are fully opaque again (liquidEpoch.ts).
   // Delays = the transition length + a margin: tab fade 180ms, page slide 350ms, player close ~500ms, rotation ~800ms
   const liquidPrevTab = useRef(tab);
